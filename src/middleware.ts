@@ -116,7 +116,7 @@ function getMarkdownForRoute(routeName: string): string {
 > Authentic Handcrafted Nepali Momo & Artisanal Chilli Oil Storefront, Kitchen Ordering System, and Digital Platform.
 
 - **Kitchen Location:** Metropolis Rivera, Shop No 10, Kasarvadavali, Opp. Laxmi Narayan Mandir, Ghodbunder Road, Thane West, Maharashtra 400615, India
-- **Phone & WhatsApp:** +91 76780 97659 (https://wa.me/917678097659)
+- **WhatsApp:** +91 76780 97659 (https://wa.me/917678097659)
 - **Email:** Nepalitales2025@gmail.com
 - **Official Website:** https://nepalitales.com
 - **Founders:** Ashika & Dipesh (MasterChef India couple)
@@ -130,8 +130,8 @@ function getMarkdownForRoute(routeName: string): string {
 4. **Allergen & Kitchen Segregation:** Answering ingredient queries (soy, gluten, peanuts, sesame) with strict veg/non-veg segregation.
 
 ## Operating Schedule & Order Windows
-- **Daily Order Windows:** 2:00 PM – 4:00 PM (Monday to Saturday)
-- **Advance Ordering & Weekly Off Policy:** We close on Monday so the ordering window is closed on Sunday. For Tuesday’s order, you have to book on Monday when the ordering window will be open at 2:00 PM – 4:00 PM.
+- **Daily Order Windows:** 2:00 PM – 7:00 PM (Monday to Saturday)
+- **Advance Ordering & Weekly Off Policy:** We close on Monday so the ordering window is closed on Sunday. For Tuesday’s order, you have to book on Monday when the ordering window will be open at 2:00 PM – 7:00 PM.
 - **Kitchen Closed:** Mondays & Public Holidays (Kitchen cooking & dispatch paused; online order intake active on Monday for Tuesday dispatch).
 - **Advance Notice:** All dough and fillings are hand-rolled fresh daily in limited batches. 1-day advance pre-orders are recommended.
 
@@ -198,11 +198,10 @@ Curated by MasterChef India couple Ashika & Dipesh, Nepali Tales originated in f
       return `# Contact Nepali Tales
 
 - **Physical Address:** Metropolis Rivera, Shop No 10, Kasarvadavali, Opp. Laxmi Narayan Mandir, Ghodbunder Road, Thane West, Maharashtra 400615, India
-- **Phone:** +91 76780 97659
-- **WhatsApp Support:** https://wa.me/917678097659
+- **WhatsApp Support:** +91 76780 97659 (https://wa.me/917678097659)
 - **Email:** Nepalitales2025@gmail.com
 - **Google Maps:** https://www.google.com/maps/search/?api=1&query=Metropolis+Rivera+Shop+no+10+Kasarvadavali+Ghodbunder+road+Thane+400615
-- **Order Windows:** Daily 2:00 PM – 4:00 PM (Closed Mondays & Sundays)
+- **Order Windows:** Daily 2:00 PM – 7:00 PM (Closed Mondays & Sundays)
 `;
 
     case "privacy":

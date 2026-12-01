@@ -221,7 +221,7 @@ export function RestaurantJsonLd({
             name: "How do I order from Nepali Tales?",
             acceptedAnswer: {
               "@type": "Answer",
-              text: "You can place your order directly via WhatsApp or phone at +91 76780 97659, email Nepalitales2025@gmail.com, or visit the outlet at Metropolis Rivera, Shop No 10, Kasarvadavali, Opp to Laxmi Narayan Mandir, Thane.",
+              text: "You can place your order directly via WhatsApp at +91 76780 97659, email Nepalitales2025@gmail.com, or visit the outlet at Metropolis Rivera, Shop No 10, Kasarvadavali, Opp to Laxmi Narayan Mandir, Thane.",
             },
           },
           {
