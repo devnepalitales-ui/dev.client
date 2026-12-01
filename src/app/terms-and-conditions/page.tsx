@@ -328,19 +328,23 @@ export default function TermsAndConditionsPage() {
 
             <div className="rounded-2xl border border-neutral-200/90 bg-neutral-50/70 p-6 sm:p-8 space-y-3 text-sm">
               <p>
-                <strong className="text-neutral-900">Kitchen &amp; Operations Desk:</strong>{" "}
+                <strong className="text-neutral-900">Kitchen &amp; Operations WhatsApp:</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-brand-red font-medium underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}
                 </a>{" "}
-                (Call &amp; WhatsApp)
+                (WhatsApp only)
               </p>
               <p>
-                <strong className="text-neutral-900">Customer Support Phone:</strong>{" "}
+                <strong className="text-neutral-900">Customer Support (WhatsApp):</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.phoneClean}`}
+                  href={siteConfig.contact.whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-brand-red font-medium underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.phone}

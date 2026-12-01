@@ -277,9 +277,11 @@ export default function PrivacyPolicyPage() {
                 {siteConfig.legalName}
               </p>
               <p>
-                <strong className="text-neutral-900">Kitchen Contact / WhatsApp:</strong>{" "}
+                <strong className="text-neutral-900">Kitchen WhatsApp:</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-brand-red font-medium underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}

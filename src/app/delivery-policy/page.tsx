@@ -288,9 +288,11 @@ export default function DeliveryPolicyPage() {
 
             <div className="rounded-2xl border border-neutral-200/90 bg-neutral-50/70 p-6 sm:p-8 space-y-3 text-sm">
               <p>
-                <strong className="text-neutral-900">Kitchen Direct Line / WhatsApp:</strong>{" "}
+                <strong className="text-neutral-900">Kitchen WhatsApp:</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-bold text-brand-red underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}

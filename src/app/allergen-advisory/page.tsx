@@ -180,9 +180,11 @@ export default function AllergenAdvisoryPage() {
             <ol className="list-decimal pl-5 space-y-2 text-neutral-600 text-sm sm:text-base">
               <li>
                 <strong className="text-neutral-900">Consult Before Ordering:</strong> Contact our kitchen
-                directly before placing your order via phone or WhatsApp at{" "}
+                directly before placing your order via WhatsApp at{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-bold text-brand-red underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}
@@ -242,9 +244,11 @@ export default function AllergenAdvisoryPage() {
 
             <div className="rounded-2xl border border-neutral-200/90 bg-neutral-50/70 p-6 sm:p-8 space-y-3 text-sm">
               <p>
-                <strong className="text-neutral-900">Direct Kitchen Line &amp; WhatsApp:</strong>{" "}
+                <strong className="text-neutral-900">Kitchen WhatsApp:</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-bold text-brand-red underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}

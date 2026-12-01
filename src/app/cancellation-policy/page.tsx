@@ -111,10 +111,11 @@ export default function CancellationPolicyPage() {
                 How to Request Cancellation After the Window Closes:
               </p>
               <p className="text-neutral-600">
-                You must immediately contact the kitchen directly via phone call
-                or WhatsApp at{" "}
+                You must immediately contact the kitchen directly via WhatsApp at{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-bold text-brand-red underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}
@@ -266,19 +267,23 @@ export default function CancellationPolicyPage() {
 
             <div className="rounded-2xl border border-neutral-200/90 bg-neutral-50/70 p-6 sm:p-8 space-y-3 text-sm">
               <p>
-                <strong className="text-neutral-900">Dedicated Kitchen Helpline:</strong>{" "}
+                <strong className="text-neutral-900">Dedicated Kitchen WhatsApp:</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.kitchenPhoneClean}`}
+                  href={siteConfig.contact.kitchenWhatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-bold text-brand-red underline hover:text-[#b81b1b]"
                 >
                   {siteConfig.contact.kitchenPhone}
                 </a>{" "}
-                (Call &amp; WhatsApp)
+                (WhatsApp only)
               </p>
               <p>
-                <strong className="text-neutral-900">Customer Support:</strong>{" "}
+                <strong className="text-neutral-900">Customer Support (WhatsApp):</strong>{" "}
                 <a
-                  href={`tel:${siteConfig.contact.phoneClean}`}
+                  href={siteConfig.contact.whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-neutral-700 underline hover:text-brand-red"
                 >
                   {siteConfig.contact.phone}
