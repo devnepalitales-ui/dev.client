@@ -16,7 +16,7 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: `Contact Us | ${siteConfig.name}`,
   description:
-    "Get in touch with Nepali Tales. Visit our kitchen in Kasarvadavali, Thane West, reach us via WhatsApp or phone at +91 76780 97659, or find pickup directions.",
+    "Get in touch with Nepali Tales. Visit our kitchen in Kasarvadavali, Thane West, reach us via WhatsApp at +91 76780 97659, or find pickup directions.",
   alternates: {
     canonical: `${siteConfig.url}/contact`,
   },
@@ -152,19 +152,21 @@ export default function ContactPage() {
               </div>
             </div>
 
-            {/* 2. Phone & WhatsApp */}
+            {/* 2. WhatsApp */}
             <div className="bg-neutral-50/70 rounded-2xl border border-neutral-200/80 p-6 flex flex-col justify-between hover:border-neutral-300 transition-colors">
               <div>
                 <div className="w-10 h-10 rounded-xl bg-emerald-100/80 text-emerald-700 flex items-center justify-center mb-4">
                   <MessageCircle className="w-5 h-5" />
                 </div>
-                <h2 className="text-lg font-bold text-neutral-950">Phone &amp; WhatsApp</h2>
+                <h2 className="text-lg font-bold text-neutral-950">WhatsApp</h2>
                 <p className="mt-2 text-sm text-neutral-600 leading-relaxed">
-                  For quick order inquiries, delivery updates, or batch pre-ordering assistance.
+                  For quick order inquiries, delivery updates, or batch pre-ordering assistance (WhatsApp only).
                 </p>
                 <div className="mt-3">
                   <a
-                    href={`tel:${siteConfig.contact.phoneClean}`}
+                    href={siteConfig.contact.whatsapp}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="block text-base font-bold text-neutral-900 hover:text-accent-red transition-colors"
                   >
                     {siteConfig.contact.phone}
@@ -226,7 +228,7 @@ export default function ContactPage() {
                 <h2 className="text-lg font-bold text-neutral-950">Operating Hours</h2>
                 <ul className="mt-2 text-xs sm:text-sm text-neutral-600 space-y-1.5 leading-relaxed">
                   <li>
-                    <span className="font-semibold text-neutral-900">Order Windows:</span> Mon–Sat 2:00 PM – 4:00 PM
+                    <span className="font-semibold text-neutral-900">Order Windows:</span> Mon–Sat 2:00 PM – 7:00 PM
                   </li>
                   <li>
                     <span className="font-semibold text-neutral-900">Ordering Closed:</span> Sundays
@@ -238,7 +240,7 @@ export default function ContactPage() {
                 <div className="mt-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-950">
                   <p className="font-semibold text-neutral-900">Advance Pre-Order Schedule:</p>
                   <p className="mt-0.5 text-neutral-600 leading-normal">
-                    We close on Monday so the ordering window will be closed on Sunday. For Tuesday’s order, you have to book on Monday when the ordering window will be open at 2:00 PM – 4:00 PM.
+                    We close on Monday so the ordering window will be closed on Sunday. For Tuesday’s order, you have to book on Monday when the ordering window will be open at 2:00 PM – 7:00 PM.
                   </p>
                 </div>
               </div>
