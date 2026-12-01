@@ -148,7 +148,7 @@ export function Step2DeliverySlot() {
               {slotData?.message || "No dispatch slots available for this date."}
             </p>
             <p className="text-[11px] text-amber-700 leading-relaxed">
-              Dispatches are paused on this day. Please check back during open order intake hours (2:00 PM – 4:00 PM) for the next operating day.
+              Dispatches are paused on this day. Please check back during open order intake hours (2:00 PM – 7:00 PM) for the next operating day.
             </p>
           </div>
         ) : (

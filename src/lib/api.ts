@@ -471,7 +471,7 @@ export function getOrderWindowBannerParts(
   }
 
   if (!timeStr) {
-    timeStr = "2 PM–4 PM";
+    timeStr = "2 PM–7 PM";
   }
 
   function formatDayRanges(days: string[]): string {
@@ -803,7 +803,7 @@ export const FALLBACK_FAQS: ClientFaq[] = [
     id: "faq_preorder_schedule",
     question: "Why is ordering closed on Sunday if the kitchen is closed on Monday?",
     answer:
-      "We close on Monday so the ordering window will be closed on Sunday. For Tuesday’s order, you have to book on Monday when the ordering window will be open at 2:00 PM – 4:00 PM.",
+      "We close on Monday so the ordering window will be closed on Sunday. For Tuesday’s order, you have to book on Monday when the ordering window will be open at 2:00 PM – 7:00 PM.",
     category: "Ordering",
     displayOrder: 4,
   },

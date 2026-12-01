@@ -89,7 +89,7 @@ export function FreshOutOfKitchenSection() {
         {/* ─── Order Window Announcement Bar (Dynamically from Server) ─ */}
         <div data-nosnippet className="mt-8 sm:mt-10 max-w-3xl mx-auto border-t border-b border-neutral-200/90 py-3 sm:py-3.5 px-4 text-center select-none">
           <p className="font-secondary font-black text-xs sm:text-sm lg:text-base tracking-wider text-neutral-900 uppercase leading-relaxed">
-            {bannerText || "ORDER WINDOW · MON–SAT · 2 PM–4 PM · WE CLOSE ON MONDAYS SO THE ORDERING WINDOW IS CLOSED ON SUNDAYS · FOR TUESDAY'S ORDER, BOOK ON MONDAYS (ORDER WINDOW OPEN 2 PM–4 PM) & HOLIDAYS"}
+            {bannerText || "ORDER WINDOW · MON–SAT · 2 PM–7 PM · WE CLOSE ON MONDAYS SO THE ORDERING WINDOW IS CLOSED ON SUNDAYS · FOR TUESDAY'S ORDER, BOOK ON MONDAYS (ORDER WINDOW OPEN 2 PM–7 PM) & HOLIDAYS"}
           </p>
         </div>
 
