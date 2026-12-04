@@ -21,6 +21,7 @@ import {
   clientSignOut,
   getClientAddresses,
   saveClientAddress,
+  normalizeIndianPhone,
 } from "@/lib/api";
 
 export type CheckoutStep =
@@ -189,7 +190,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         setContactInfo((prev) => ({
           ...prev,
           name: prev.name?.trim() ? prev.name : (liveUser.username || ""),
-          phone: prev.phone?.trim() ? prev.phone : (liveUser.phone || ""),
+          phone: prev.phone?.trim() ? prev.phone : normalizeIndianPhone(liveUser.phone),
           email: prev.email?.trim() ? prev.email : (liveUser.email || ""),
         }));
         try {
@@ -251,7 +252,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
           setContactInfo((prev) => ({
             ...prev,
             name: prev.name?.trim() ? prev.name : (parsed.username || ""),
-            phone: prev.phone?.trim() ? prev.phone : (parsed.phone || ""),
+            phone: prev.phone?.trim() ? prev.phone : normalizeIndianPhone(parsed.phone),
             email: prev.email?.trim() ? prev.email : (parsed.email || ""),
           }));
         }

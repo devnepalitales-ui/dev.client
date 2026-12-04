@@ -24,7 +24,14 @@ export function CheckoutModal() {
   const containerRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const stepBodyRef = useRef<HTMLDivElement>(null);
   const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    if (stepBodyRef.current) {
+      stepBodyRef.current.scrollTop = 0;
+    }
+  }, [currentStep, isCheckoutOpen]);
 
   // Initial GSAP setup
   useEffect(() => {
@@ -196,6 +203,7 @@ export function CheckoutModal() {
 
         {/* ─── Scrollable Step Body ─────────────────────────────── */}
         <div
+          ref={stepBodyRef}
           data-lenis-prevent
           onWheel={(e) => e.stopPropagation()}
           className="px-6 sm:px-8 pb-6 pt-2 overflow-y-auto flex-1 font-secondary custom-scrollbar overscroll-contain touch-pan-y"

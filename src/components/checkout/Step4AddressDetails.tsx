@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useCheckout } from "@/context/CheckoutContext";
 import {
   updateClientProfile,
+  normalizeIndianPhone,
   type ClientAddress,
 } from "@/lib/api";
 import {
@@ -14,7 +15,15 @@ import {
   MapPin,
   CheckCircle2,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
 
 const baseInputClass =
   "w-full px-4 py-3 bg-white border rounded-lg text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 transition-all";
@@ -38,6 +47,7 @@ export function Step4AddressDetails() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
 
   // Initialize or prefill contact details from logged-in user profile
   useEffect(() => {
@@ -45,7 +55,7 @@ export function Step4AddressDetails() {
       setContactInfo((prev) => ({
         ...prev,
         name: prev.name?.trim() ? prev.name : (user.username || ""),
-        phone: prev.phone?.trim() ? prev.phone : (user.phone || ""),
+        phone: prev.phone?.trim() ? normalizeIndianPhone(prev.phone) : normalizeIndianPhone(user.phone),
         email: prev.email?.trim() ? prev.email : (user.email || ""),
       }));
     }
@@ -79,8 +89,8 @@ export function Step4AddressDetails() {
       errs.name = "Please enter receiver's name";
     }
 
-    const cleanPhone = contactInfo.phone.replace(/\D/g, "");
-    if (!cleanPhone || cleanPhone.length < 10) {
+    const cleanPhone = normalizeIndianPhone(contactInfo.phone);
+    if (!cleanPhone || cleanPhone.length !== 10) {
       errs.phone = "Please enter a valid 10-digit mobile number";
     }
 
@@ -104,10 +114,24 @@ export function Step4AddressDetails() {
       if (!cleanPincode || cleanPincode.length !== 6) {
         errs.pincode = "Enter a valid 6-digit pincode";
       }
+
+      const cleanCity = (address.city ?? "Mumbai").trim();
+      if (!cleanCity) {
+        errs.city = "Please enter city";
+      }
     }
 
     setErrors(errs);
-    return Object.keys(errs).length === 0;
+    const firstKey = Object.keys(errs)[0];
+    if (firstKey) {
+      const target = formRef.current?.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.focus?.();
+      }
+      return false;
+    }
+    return true;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -118,15 +142,22 @@ export function Step4AddressDetails() {
 
     try {
       // 1. Sync receiver phone and username to user profile in MongoDB and update state
-      const cleanPhone = contactInfo.phone.replace(/\D/g, "");
+      const cleanPhone = normalizeIndianPhone(contactInfo.phone);
       const cleanName = contactInfo.name.trim();
+
+      if (cleanPhone !== contactInfo.phone) {
+        setContactInfo((prev) => ({ ...prev, phone: cleanPhone }));
+      }
 
       if (cleanPhone || cleanName) {
         try {
-          const profileRes = await updateClientProfile({
-            phone: cleanPhone || user?.phone,
-            username: cleanName || user?.username,
-          });
+          const profileRes = await withTimeout(
+            updateClientProfile({
+              phone: cleanPhone || user?.phone,
+              username: cleanName || user?.username,
+            }),
+            8000,
+          );
           if (profileRes?.success && profileRes?.user) {
             setUser(profileRes.user);
             try {
@@ -143,8 +174,8 @@ export function Step4AddressDetails() {
               localStorage.setItem("nt_client_user", JSON.stringify(mergedUser));
             } catch {}
           }
-        } catch (e) {
-          console.warn("[Address] Non-fatal user phone/profile update error:", e);
+        } catch (err) {
+          console.warn("[Address] Non-fatal user phone/profile update error:", err);
         }
       }
 
@@ -160,12 +191,12 @@ export function Step4AddressDetails() {
           building: (address.addressLine1 || address.building || "").trim(),
           apartment: (address.flatNumber || address.apartment || "").trim(),
           landmark: (address.landmark || "").trim(),
-          city: (address.city || "Mumbai").trim(),
-          pincode: (address.pincode || "").replace(/\D/g, "").trim(),
+          city: (address.city ?? "Mumbai").trim() || "Mumbai",
+          pincode: (address.pincode || "").replace(/\D/g, "").slice(0, 6).trim(),
         };
 
         setAddress(fullAddressToSave);
-        await saveAddressToServer(fullAddressToSave);
+        await withTimeout(saveAddressToServer(fullAddressToSave), 8000);
       }
 
       nextStep();
@@ -178,9 +209,15 @@ export function Step4AddressDetails() {
   };
 
   const hasSavedAddressInDb = savedAddresses.length > 0;
+  const activeErrorMessages = Object.values(errors).filter(Boolean);
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col min-h-95 justify-between pt-2 pb-2 font-secondary">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="flex flex-col min-h-95 justify-between pt-2 pb-2 font-secondary"
+    >
       {orderType === "delivery" ? (
         /* ─── Doorstep Delivery Form (Zomato / Blinkit / Swiggy standard) ─── */
         <div className="space-y-3 pt-1 text-left">
@@ -201,7 +238,7 @@ export function Step4AddressDetails() {
               </label>
               <input
                 type="text"
-                required
+                data-field="name"
                 value={contactInfo.name}
                 onChange={(e) => {
                   setContactInfo((prev) => ({ ...prev, name: e.target.value }));
@@ -226,13 +263,13 @@ export function Step4AddressDetails() {
                 </span>
                 <input
                   type="tel"
-                  maxLength={10}
-                  required
+                  inputMode="numeric"
+                  data-field="phone"
                   value={contactInfo.phone}
                   onChange={(e) => {
                     setContactInfo((prev) => ({
                       ...prev,
-                      phone: e.target.value.replace(/\D/g, ""),
+                      phone: normalizeIndianPhone(e.target.value),
                     }));
                     if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
                   }}
@@ -287,7 +324,7 @@ export function Step4AddressDetails() {
               </label>
               <input
                 type="text"
-                required
+                data-field="flatNumber"
                 value={address.flatNumber || address.apartment || ""}
                 onChange={(e) => {
                   setAddress((prev) => ({
@@ -331,7 +368,7 @@ export function Step4AddressDetails() {
             </label>
             <input
               type="text"
-              required
+              data-field="addressLine1"
               value={address.addressLine1 || address.building || ""}
               onChange={(e) => {
                 setAddress((prev) => ({
@@ -358,7 +395,7 @@ export function Step4AddressDetails() {
             </label>
             <input
               type="text"
-              required
+              data-field="addressLine2"
               value={address.addressLine2 || address.street || ""}
               onChange={(e) => {
                 setAddress((prev) => ({
@@ -400,13 +437,13 @@ export function Step4AddressDetails() {
               </label>
               <input
                 type="text"
-                maxLength={6}
-                required
+                inputMode="numeric"
+                data-field="pincode"
                 value={address.pincode || ""}
                 onChange={(e) => {
                   setAddress((prev) => ({
                     ...prev,
-                    pincode: e.target.value.replace(/\D/g, ""),
+                    pincode: e.target.value.replace(/\D/g, "").slice(0, 6),
                   }));
                   if (errors.pincode) setErrors((prev) => ({ ...prev, pincode: "" }));
                 }}
@@ -427,14 +464,20 @@ export function Step4AddressDetails() {
               </label>
               <input
                 type="text"
-                required
-                value={address.city || "Thane"}
+                data-field="city"
+                value={address.city ?? "Mumbai"}
                 onChange={(e) => {
                   setAddress((prev) => ({ ...prev, city: e.target.value }));
+                  if (errors.city) setErrors((prev) => ({ ...prev, city: "" }));
                 }}
                 placeholder="Thane / Mumbai"
-                className={`${baseInputClass} placeholder-neutral-400 border-neutral-200 font-medium`}
+                className={`${baseInputClass} placeholder-neutral-400 font-medium ${
+                  errors.city ? "border-red-500" : "border-neutral-200"
+                }`}
               />
+              {errors.city && (
+                <p className="text-[10px] text-red-600 mt-1 pl-1">{errors.city}</p>
+              )}
             </div>
           </div>
         </div>
@@ -448,7 +491,7 @@ export function Step4AddressDetails() {
             </label>
             <input
               type="text"
-              required
+              data-field="name"
               value={contactInfo.name}
               onChange={(e) => {
                 setContactInfo((prev) => ({ ...prev, name: e.target.value }));
@@ -473,13 +516,13 @@ export function Step4AddressDetails() {
               </span>
               <input
                 type="tel"
-                maxLength={10}
-                required
+                inputMode="numeric"
+                data-field="phone"
                 value={contactInfo.phone}
                 onChange={(e) => {
                   setContactInfo((prev) => ({
                     ...prev,
-                    phone: e.target.value.replace(/\D/g, ""),
+                    phone: normalizeIndianPhone(e.target.value),
                   }));
                   if (errors.phone) setErrors((prev) => ({ ...prev, phone: "" }));
                 }}
@@ -533,8 +576,14 @@ export function Step4AddressDetails() {
         </p>
       </div>
 
-      {/* ─── Proceed to checkout CTA Button ─────────────────────── */}
-      <div className="pt-6 w-full">
+      {/* ─── Inline Validation Alert + Proceed CTA Button ──────── */}
+      <div className="pt-5 w-full space-y-2.5">
+        {activeErrorMessages.length > 0 && (
+          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700 text-left">
+            <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+            <span>{activeErrorMessages[0]}</span>
+          </div>
+        )}
         <button
           type="submit"
           disabled={isSubmitting}

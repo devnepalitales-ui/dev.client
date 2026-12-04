@@ -40,6 +40,20 @@ async function clientFetch(
   });
 }
 
+/**
+ * Normalizes a phone input or stored number (e.g. "919876543210", "09876543210") to a 10-digit Indian mobile number.
+ */
+export function normalizeIndianPhone(raw?: string | null): string {
+  const digits = (raw || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return digits.slice(1);
+  }
+  return digits.slice(0, 10);
+}
+
 // ─── Data Models & Types ──────────────────────────────────────────
 
 export type FoodType = "veg" | "non-veg";
