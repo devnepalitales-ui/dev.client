@@ -167,6 +167,14 @@ export default function RootLayout({
         </AppProviders>
         <Analytics />
         <Script
+          src="https://cloud.umami.is/script.js"
+          data-website-id={
+            process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ||
+            "0094007e-6d13-4b30-a1f3-b68032b074b0"
+          }
+          strategy="afterInteractive"
+        />
+        <Script
           src="https://checkout.razorpay.com/v1/checkout.js"
           strategy="lazyOnload"
         />
