@@ -107,8 +107,7 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-5 space-y-1.5 text-neutral-600">
               <li>Processing, handcrafting, and fulfilling your food orders.</li>
               <li>
-                Coordinating dispatch with third-party courier services (Borzo /
-                Porter).
+                Coordinating dispatch with third-party courier services (Porter).
               </li>
               <li>
                 Communicating real-time updates regarding order status, kitchen
@@ -197,7 +196,7 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong className="text-neutral-900">Third-Party Delivery Logistics:</strong> We share your
                 name, delivery address, and phone number with third-party courier
-                riders (Borzo, Porter) solely to facilitate physical pickup and
+                riders (Porter) solely to facilitate physical pickup and
                 delivery of your food order.
               </li>
               <li>

@@ -81,10 +81,10 @@ export function Step1OrderType() {
             <>
               <div className="flex items-center justify-between font-semibold text-neutral-900">
                 <span>Doorstep Delivery (All over Mumbai)</span>
-                <span className="text-[#D92121] font-bold">Borzo Porter</span>
+                <span className="text-[#D92121] font-bold">Porter</span>
               </div>
               <p className="text-neutral-500 leading-relaxed text-[11px]">
-                Dispatched fresh all over Mumbai via Borzo porter service. Delivery fee calculated separately as per actual distance.{" "}
+                Dispatched fresh all over Mumbai via Porter service. Delivery fee calculated separately as per actual distance.{" "}
                 <span className="font-semibold text-neutral-800">
                   Delivery charges must be paid by the customers at the time of delivery.
                 </span>

@@ -61,7 +61,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = "nt_cart_items_v1";
-// Delivery charges are paid directly by the user upon delivery via Borzo/Porter
+// Delivery charges are paid directly by the user upon delivery via Porter
 const FLAT_DELIVERY_FEE = 0;
 const MAX_DISHES_PER_ORDER = 15; // Server MAX_DISHES_PER_ORDER limit
 

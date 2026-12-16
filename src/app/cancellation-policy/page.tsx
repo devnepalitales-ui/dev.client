@@ -177,7 +177,7 @@ export default function CancellationPolicyPage() {
             <ul className="list-disc pl-5 space-y-2 text-neutral-600">
               <li>
                 <strong className="text-neutral-900">Dispatched Orders:</strong> Once a third-party delivery
-                courier (Borzo / Porter rider) has picked up the order from our
+                courier (Porter rider) has picked up the order from our
                 premises, the order cannot be cancelled or recalled.
               </li>
               <li>

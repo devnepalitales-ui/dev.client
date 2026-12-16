@@ -33,7 +33,7 @@ const DEFAULT_FAQS: ClientFaq[] = [
     id: "faq-delivery",
     question: "How does delivery work across Thane and Mumbai?",
     answer:
-      "We dispatch fresh orders across Thane, Mumbai, and Navi Mumbai via reliable on-demand courier partners like Porter and Borzo. Delivery charges are calculated transparently during checkout based on the delivery distance from our kitchen.",
+      "We dispatch fresh orders across Thane, Mumbai, and Navi Mumbai via reliable on-demand courier partners like Porter. Delivery charges are calculated transparently during checkout based on the delivery distance from our kitchen.",
     category: "Delivery",
     displayOrder: 3,
   },

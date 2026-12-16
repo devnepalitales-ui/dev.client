@@ -111,7 +111,7 @@ export function Step5PaymentReview() {
     return () => controller.abort();
   }, [fetchDeliveryEstimate]);
 
-  // Delivery charges are paid directly by the user upon delivery via Borzo/Porter
+  // Delivery charges are paid directly by the user upon delivery via Porter
   const totalPayable = itemsSubtotal + addonsSubtotal;
 
   const slotDisplay = selectedSlot?.label || "12:30 PM - 02:00 PM";
@@ -420,8 +420,8 @@ export function Step5PaymentReview() {
             <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2.5 text-[11px] text-neutral-600 leading-relaxed flex items-center justify-between gap-2">
               <span>
                 {deliveryEstimate
-                  ? `Estimated Borzo delivery cost from our Kasarvadavali kitchen to your address (~₹${Math.round(deliveryEstimate.cost)}). Paid directly upon delivery.`
-                  : "Delivery charges are paid directly by user upon delivery to courier service (Borzo / Porter)."}
+                  ? `Estimated Porter delivery cost from our Kasarvadavali kitchen to your address (~₹${Math.round(deliveryEstimate.cost)}). Paid directly upon delivery.`
+                  : "Delivery charges are paid directly by user upon delivery to courier service (Porter)."}
               </span>
               {estimateError && !isEstimatingDelivery && (
                 <button

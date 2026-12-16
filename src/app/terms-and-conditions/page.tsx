@@ -220,7 +220,7 @@ export default function TermsAndConditionsPage() {
                 >
                   Delivery Policy
                 </Link>
-                , courier delivery charges via third-party services (Borzo / Porter)
+                , courier delivery charges via third-party services (Porter)
                 are strictly excluded from the food bill and must be settled by
                 the customer directly with the courier rider upon delivery on a
                 Cash on Delivery (COD) basis.

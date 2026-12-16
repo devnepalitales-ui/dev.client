@@ -272,7 +272,7 @@ export default function ContactPage() {
                   <strong className="text-neutral-900">Self Pickup:</strong> You may pick up orders directly from Metropolis Rivera, Shop No 10, Kasarvadavali, Thane West during your confirmed dispatch slot.
                 </p>
                 <p>
-                  <strong className="text-neutral-900">Delivery Partners:</strong> We facilitate reliable doorstep dispatch across Thane and Mumbai using on-demand delivery logistics such as Porter and Borzo. Applicable courier delivery fees are transparently calculated at checkout based on distance.
+                  <strong className="text-neutral-900">Delivery Partners:</strong> We facilitate reliable doorstep dispatch across Thane and Mumbai using on-demand delivery logistics such as Porter. Applicable courier delivery fees are transparently calculated at checkout based on distance.
                 </p>
               </div>
             </div>

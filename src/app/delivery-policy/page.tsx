@@ -6,7 +6,7 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: `Delivery Policy | ${siteConfig.name}`,
   description:
-    "Learn about Nepali Tales delivery terms, third-party Borzo and Porter courier dispatch, cash-on-delivery rider payment terms, and delivery coverage across Thane.",
+    "Learn about Nepali Tales delivery terms, third-party Porter courier dispatch, cash-on-delivery rider payment terms, and delivery coverage across Thane.",
   alternates: {
     canonical: `${siteConfig.url}/delivery-policy`,
   },
@@ -105,7 +105,7 @@ export default function DeliveryPolicyPage() {
           {/* Section 1 */}
           <section id="courier-partners" className="space-y-3">
             <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950">
-              1. Third-Party Courier Partners (Borzo &amp; Porter)
+              1. Third-Party Courier Partners (Porter)
             </h2>
             <p>
               All deliveries from our kitchen at Metropolis Riveria, Kasarvadavali,
@@ -114,14 +114,9 @@ export default function DeliveryPolicyPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2 text-neutral-600">
               <li>
-                <strong className="text-neutral-900">Borzo (WeFast):</strong> Two-wheeler direct courier
-                dispatch for swift residential orders across Thane and Mumbai
-                suburbs.
-              </li>
-              <li>
                 <strong className="text-neutral-900">Porter Courier Service:</strong> On-demand bike and
                 commercial logistics for local deliveries and bulk catering
-                orders.
+                orders across Thane and Mumbai suburbs.
               </li>
             </ul>
             <p>
@@ -137,8 +132,8 @@ export default function DeliveryPolicyPage() {
               2. How Delivery Charges are Determined
             </h2>
             <p>
-              Because delivery is performed by independent platforms (Borzo /
-              Porter), the exact delivery fee is calculated in real time based
+              Because delivery is performed by independent platforms (Porter),
+              the exact delivery fee is calculated in real time based
               on:
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-neutral-600">

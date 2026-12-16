@@ -631,7 +631,7 @@ export function CartDrawer() {
                 )}
 
                 <div className="flex justify-between items-center">
-                  <span className="truncate pr-2">Delivery (All over Mumbai via Borzo)</span>
+                  <span className="truncate pr-2">Delivery (All over Mumbai via Porter)</span>
                   <span className="font-semibold text-neutral-900 shrink-0 text-right">
                     Paid upon delivery
                   </span>

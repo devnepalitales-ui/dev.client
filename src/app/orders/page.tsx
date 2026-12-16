@@ -882,8 +882,8 @@ export default function MyOrdersPage() {
                             ) : order.deliveryFee > 0 ? (
                               `₹${order.deliveryFee}`
                             ) : (
-                              <span className="text-neutral-600" title="Calculated as per Porter / Borzo rider rate">
-                                Borzo / Porter (Pay to delivery partner)
+                              <span className="text-neutral-600" title="Calculated as per Porter rider rate">
+                                Porter (Pay to delivery partner)
                               </span>
                             )}
                           </span>
@@ -930,7 +930,7 @@ export default function MyOrdersPage() {
                             className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-xs active:scale-[0.99]"
                           >
                             <Truck className="w-4 h-4 stroke-[2.2] animate-bounce" />
-                            <span>Track Rider Live on Map (Borzo)</span>
+                            <span>Track Rider Live on Map (Porter)</span>
                             <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-80" />
                           </a>
                         </div>
