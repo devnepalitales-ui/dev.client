@@ -50,6 +50,7 @@ export function Step5PaymentReview() {
     user,
     setUser,
     isLoggedIn,
+    isLoadingAddresses,
     deliveryEstimate,
     isEstimatingDelivery,
     deliveryEstimateError,
@@ -176,9 +177,9 @@ export function Step5PaymentReview() {
     hasValidContact &&
     (orderType === "pickup" || (hasValidDeliveryAddress && !isEditingAddress));
 
-  // Auto-open address editor only if logged in with incomplete address; auto-close once DB address loads
+  // Auto-open address editor only if logged in with incomplete address (and not still loading from DB)
   useEffect(() => {
-    if (!isLoggedIn) return;
+    if (!isLoggedIn || isLoadingAddresses) return;
     if (orderType === "delivery") {
       if (hasValidDeliveryAddress && hasValidContact) {
         if (!userClickedEditRef.current) {
@@ -188,7 +189,7 @@ export function Step5PaymentReview() {
         setIsEditingAddress(true);
       }
     }
-  }, [isLoggedIn, orderType, hasValidDeliveryAddress, hasValidContact]);
+  }, [isLoggedIn, isLoadingAddresses, orderType, hasValidDeliveryAddress, hasValidContact]);
 
   useEffect(() => {
     if (
@@ -633,7 +634,12 @@ export function Step5PaymentReview() {
         {orderModeAndSlotSection}
 
         {/* ─── 2. Smart Address / Contact Card ───────────────────── */}
-        {!isEditingAddress && (orderType === "pickup" ? hasValidContact : hasValidDeliveryAddress && hasValidContact) ? (
+        {isLoadingAddresses && !hasValidDeliveryAddress ? (
+          <div className="bg-white rounded-xl p-3.5 border border-neutral-200 flex items-center gap-2.5 text-xs text-neutral-500 min-h-18">
+            <Loader2 className="w-4 h-4 animate-spin text-neutral-400 shrink-0" />
+            <span>Loading your saved address...</span>
+          </div>
+        ) : !isEditingAddress && (orderType === "pickup" ? hasValidContact : hasValidDeliveryAddress && hasValidContact) ? (
           <div className="bg-white rounded-xl p-3.5 border border-neutral-200 flex items-start justify-between gap-3 text-xs text-left min-h-18 transition-all duration-200">
             <div className="flex items-start gap-2.5 min-w-0">
               <MapPin className="w-4 h-4 text-[#D92121] shrink-0 mt-0.5" />

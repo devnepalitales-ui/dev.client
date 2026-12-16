@@ -327,9 +327,8 @@ export function Step3CustomerAuth({
     }
   };
 
-  // Finalize authentication: sync state, load addresses from server, navigate
+  // Finalize authentication: fetch saved profile & addresses BEFORE revealing Checkout Hub (prevents edit-form flash)
   const finalizeAuth = async (userData: ClientUser) => {
-    setUser(userData);
     setContactInfo((prev) => ({
       ...prev,
       name: userData.username || prev.name,
@@ -348,12 +347,14 @@ export function Step3CustomerAuth({
       }
     }
 
-    // Fetch user details and saved delivery address from MongoDB server
+    // Fetch user details and saved delivery address from MongoDB server BEFORE setting user state
     try {
       await refreshUserAndAddresses();
     } catch (e) {
       console.warn("[Auth] Error fetching saved user address:", e);
     }
+
+    setUser(userData);
 
     // If customer logged in standalone from the Navbar, close the modal
     if (isAuthStandalone) {
@@ -496,7 +497,7 @@ export function Step3CustomerAuth({
                   return (
                     <div
                       key={idx}
-                      className={`w-11 sm:w-12 h-13 sm:h-14 border rounded-lg flex items-center justify-center text-xl sm:text-2xl font-bold font-mono text-neutral-900 bg-white transition-all select-none ${
+                      className={`w-11 sm:w-12 h-13 sm:h-14 border rounded-lg flex items-center justify-center text-xl sm:text-2xl font-medium font-mono text-neutral-900 bg-white transition-all select-none ${
                         isActive
                           ? "border-neutral-900 ring-2 ring-neutral-900/20"
                           : digit

@@ -103,6 +103,7 @@ interface CheckoutContextType {
   setAddress: React.Dispatch<React.SetStateAction<ClientAddress>>;
   savedAddresses: ClientAddress[];
   setSavedAddresses: React.Dispatch<React.SetStateAction<ClientAddress[]>>;
+  isLoadingAddresses: boolean;
   refreshUserAndAddresses: () => Promise<void>;
   saveAddressToServer: (addr: ClientAddress) => Promise<ClientAddress | null>;
 
@@ -142,6 +143,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
 
   const [user, setUser] = useState<ClientUser | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<ClientAddress[]>([]);
+  const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
   const [contactInfo, setContactInfo] = useState<ContactInfo>({
     name: "",
     phone: "",
@@ -207,6 +209,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
       if (!token) return;
     }
 
+    setIsLoadingAddresses(true);
     try {
       const liveUser = await getClientMe();
       if (liveUser) {
@@ -234,6 +237,8 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.warn("[Checkout] Error loading live user & addresses:", err);
+    } finally {
+      setIsLoadingAddresses(false);
     }
   }, []);
 
@@ -707,6 +712,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         setAddress,
         savedAddresses,
         setSavedAddresses,
+        isLoadingAddresses,
         refreshUserAndAddresses,
         saveAddressToServer,
         deliveryFee,
