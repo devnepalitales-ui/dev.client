@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
 } from "react";
 import type {
   AvailableSlotItem,
@@ -107,6 +108,11 @@ interface CheckoutContextType {
 
   deliveryFee: number;
 
+  deliveryEstimate: { cost: number; distanceKm: string | null } | null;
+  isEstimatingDelivery: boolean;
+  deliveryEstimateError: boolean;
+  refreshDeliveryEstimate: (overrideAddress?: ClientAddress) => void;
+
   confirmedOrder: ConfirmedOrderData | null;
   setConfirmedOrder: (order: ConfirmedOrderData | null) => void;
 
@@ -155,6 +161,17 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrderData | null>(null);
+
+  const [deliveryEstimate, setDeliveryEstimate] = useState<{
+    cost: number;
+    distanceKm: string | null;
+  } | null>(null);
+  const [isEstimatingDelivery, setIsEstimatingDelivery] = useState(false);
+  const [deliveryEstimateError, setDeliveryEstimateError] = useState(false);
+  const estimateCacheRef = useRef<
+    Map<string, { cost: number; distanceKm: string | null }>
+  >(new Map());
+  const estimateAbortRef = useRef<AbortController | null>(null);
 
   // 1. Fetch live server order settings (pickupEnabled, deliveryEnabled, deliveryFee, pickupInstructions)
   const refreshOrderSettings = useCallback(async () => {
@@ -283,6 +300,133 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   const deliveryFee = useMemo(() => {
     return orderType === "delivery" ? (orderSettings.deliveryFee ?? 0) : 0;
   }, [orderType, orderSettings.deliveryFee]);
+
+  const formatAddressForEstimate = useCallback((addr: ClientAddress) => {
+    return [
+      addr.addressLine1 || addr.building,
+      addr.addressLine2 || addr.street,
+      addr.landmark,
+      addr.city || "Thane",
+      addr.pincode,
+      "India",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }, []);
+
+  const refreshDeliveryEstimate = useCallback(
+    async (overrideAddress?: ClientAddress) => {
+      if (orderType !== "delivery") {
+        setDeliveryEstimate(null);
+        setDeliveryEstimateError(false);
+        setIsEstimatingDelivery(false);
+        return;
+      }
+
+      const targetAddr = overrideAddress || address;
+      const line1 = (targetAddr.addressLine1 || targetAddr.building || "").trim();
+      const line2 = (targetAddr.addressLine2 || targetAddr.street || "").trim();
+      const cleanPin = (targetAddr.pincode || "").replace(/\D/g, "");
+
+      if (!line1 || !line2 || cleanPin.length !== 6) {
+        return;
+      }
+
+      const dropAddress = formatAddressForEstimate(targetAddr);
+      if (!dropAddress) return;
+
+      const cached = estimateCacheRef.current.get(dropAddress);
+      if (cached) {
+        setDeliveryEstimate(cached);
+        setDeliveryEstimateError(false);
+        setIsEstimatingDelivery(false);
+        return;
+      }
+
+      estimateAbortRef.current?.abort();
+      const controller = new AbortController();
+      estimateAbortRef.current = controller;
+
+      setIsEstimatingDelivery(true);
+      setDeliveryEstimateError(false);
+
+      try {
+        const res = await fetch("/api/borzo/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dropAddress,
+            dropPhone: contactInfo.phone || user?.phone,
+            dropName: contactInfo.name || user?.username,
+          }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+
+        if (res.ok && data?.is_successful && typeof data.estimatedCost === "number") {
+          const result = {
+            cost: data.estimatedCost,
+            distanceKm: data.distanceKm ?? null,
+          };
+          estimateCacheRef.current.set(dropAddress, result);
+          setDeliveryEstimate(result);
+        } else {
+          setDeliveryEstimate(null);
+          setDeliveryEstimateError(true);
+        }
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+        setDeliveryEstimate(null);
+        setDeliveryEstimateError(true);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsEstimatingDelivery(false);
+        }
+      }
+    },
+    [
+      orderType,
+      address,
+      contactInfo.phone,
+      contactInfo.name,
+      user?.phone,
+      user?.username,
+      formatAddressForEstimate,
+    ]
+  );
+
+  // Prefetch delivery estimate in the background as soon as a valid address is available
+  useEffect(() => {
+    if (orderType !== "delivery") {
+      setDeliveryEstimate(null);
+      setDeliveryEstimateError(false);
+      return;
+    }
+
+    const line1 = (address.addressLine1 || address.building || "").trim();
+    const line2 = (address.addressLine2 || address.street || "").trim();
+    const cleanPin = (address.pincode || "").replace(/\D/g, "");
+    if (!line1 || !line2 || cleanPin.length !== 6) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      refreshDeliveryEstimate();
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [
+    orderType,
+    address.addressLine1,
+    address.building,
+    address.addressLine2,
+    address.street,
+    address.landmark,
+    address.city,
+    address.pincode,
+    refreshDeliveryEstimate,
+  ]);
 
   const openCheckout = useCallback(() => {
     setIsAuthStandalone(false);
@@ -463,6 +607,10 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         refreshUserAndAddresses,
         saveAddressToServer,
         deliveryFee,
+        deliveryEstimate,
+        isEstimatingDelivery,
+        deliveryEstimateError,
+        refreshDeliveryEstimate,
         confirmedOrder,
         setConfirmedOrder,
         resetCheckout,
