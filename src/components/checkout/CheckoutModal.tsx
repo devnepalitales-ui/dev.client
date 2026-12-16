@@ -116,7 +116,7 @@ export function CheckoutModal() {
       aria-modal="true"
       aria-label="Checkout Wizard"
       data-lenis-prevent
-      className="fixed inset-0 z-[60] overflow-y-auto flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-60 overflow-y-auto flex items-center justify-center p-3 sm:p-5"
     >
       {/* ─── Backdrop Overlay ────────────────────────────────────── */}
       <div
@@ -132,7 +132,7 @@ export function CheckoutModal() {
         ref={panelRef}
         data-lenis-prevent
         onWheel={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[480px] sm:max-w-[520px] md:max-w-[540px] bg-white rounded-2xl sm:rounded-[24px] shadow-[0_20px_60px_rgba(0,0,0,0.22)] flex flex-col pointer-events-auto max-h-[92vh] overflow-hidden border border-neutral-100 z-10 my-auto"
+        className="relative w-full max-w-120 sm:max-w-130 md:max-w-135 bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.22)] flex flex-col pointer-events-auto max-h-[92vh] overflow-hidden border border-neutral-100 z-10 my-auto"
       >
         {/* ─── Top Header Bar: Chevron, Centered Title, Close Button ─── */}
         <div className="px-6 sm:px-8 pt-5 pb-2 flex items-center justify-between shrink-0 bg-white">

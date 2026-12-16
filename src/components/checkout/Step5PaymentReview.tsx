@@ -634,7 +634,7 @@ export function Step5PaymentReview() {
 
         {/* ─── 2. Smart Address / Contact Card ───────────────────── */}
         {!isEditingAddress && (orderType === "pickup" ? hasValidContact : hasValidDeliveryAddress && hasValidContact) ? (
-          <div className="bg-white rounded-xl p-3.5 border border-neutral-200 flex items-start justify-between gap-3 text-xs text-left min-h-[72px] transition-all duration-200">
+          <div className="bg-white rounded-xl p-3.5 border border-neutral-200 flex items-start justify-between gap-3 text-xs text-left min-h-18 transition-all duration-200">
             <div className="flex items-start gap-2.5 min-w-0">
               <MapPin className="w-4 h-4 text-[#D92121] shrink-0 mt-0.5" />
               <div className="space-y-0.5 min-w-0">
@@ -643,7 +643,7 @@ export function Step5PaymentReview() {
                     ? `${address.label || "Home"} · ${contactInfo.name || user?.username}`
                     : `${contactInfo.name || user?.username} · +91 ${cleanPhone}`}
                 </p>
-                <p className="text-neutral-500 text-[11px] leading-snug line-clamp-2 min-h-[30px]">
+                <p className="text-neutral-500 text-[11px] leading-snug line-clamp-2 min-h-7.5">
                   {orderType === "delivery"
                     ? `${formattedAddress} · +91 ${cleanPhone}`
                     : "Pickup at Metropolis Rivera, Shop No 10, Kasarvadavali, Thane West"}
@@ -889,7 +889,7 @@ export function Step5PaymentReview() {
             </span>
           </div>
 
-          <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2.5 text-[11px] text-neutral-600 leading-relaxed flex items-center justify-between gap-2 min-h-[52px] transition-all duration-200">
+          <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2.5 text-[11px] text-neutral-600 leading-relaxed flex items-center justify-between gap-2 min-h-13 transition-all duration-200">
             <span>
               {orderType === "delivery"
                 ? deliveryEstimate
@@ -927,7 +927,7 @@ export function Step5PaymentReview() {
           type="button"
           disabled={isProcessing || !isReadyToPay}
           onClick={handleRazorpayPayment}
-          className="w-full bg-[#D92121] hover:bg-[#b81b1b] disabled:opacity-50 disabled:cursor-not-allowed text-white font-secondary font-bold py-3.5 px-6 rounded-full text-sm sm:text-base tracking-wide transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full bg-[#D92121] hover:bg-[#b81b1b] disabled:opacity-50 disabled:cursor-not-allowed enabled:cursor-pointer text-white font-secondary font-bold py-3.5 px-6 rounded-full text-sm sm:text-base tracking-wide transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
         >
           {isProcessing ? (
             <>
