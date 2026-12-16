@@ -70,6 +70,18 @@ export function Step6OrderSuccess() {
             <span className="text-neutral-500">Time Window:</span>
             <span className="font-bold text-neutral-900">{dispatchSlot}</span>
           </div>
+          {orderType === "delivery" &&
+            typeof confirmedOrder?.estimatedDeliveryFee === "number" && (
+              <div className="flex justify-between">
+                <span className="text-neutral-500">Est. Delivery (on delivery):</span>
+                <span className="font-bold text-neutral-900">
+                  ~₹{Math.round(confirmedOrder.estimatedDeliveryFee)}
+                  {confirmedOrder.estimatedDeliveryDistanceKm
+                    ? ` (${confirmedOrder.estimatedDeliveryDistanceKm} km)`
+                    : ""}
+                </span>
+              </div>
+            )}
           <div className="flex justify-between pt-2 border-t border-neutral-200 font-bold">
             <span className="text-neutral-900">Paid Amount:</span>
             <span className="text-[#D92121]">₹{totalAmount}</span>

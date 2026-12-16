@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useCheckout } from "@/context/CheckoutContext";
 import { useCart } from "@/context/CartContext";
 import {
@@ -36,6 +36,80 @@ export function Step5PaymentReview() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState("Connecting to Razorpay...");
   const [paymentError, setPaymentError] = useState("");
+
+  const [deliveryEstimate, setDeliveryEstimate] = useState<{
+    cost: number;
+    distanceKm: string | null;
+  } | null>(null);
+  const [isEstimatingDelivery, setIsEstimatingDelivery] = useState(false);
+  const [estimateError, setEstimateError] = useState(false);
+
+  const dropAddressForEstimate = useMemo(() => {
+    if (orderType !== "delivery") return "";
+    return [
+      address.addressLine1 || address.building,
+      address.addressLine2 || address.street,
+      address.landmark,
+      address.city || "Thane",
+      address.pincode,
+      "India",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }, [orderType, address]);
+
+  const fetchDeliveryEstimate = useCallback(
+    async (signal?: AbortSignal) => {
+      if (orderType !== "delivery" || !dropAddressForEstimate) {
+        setDeliveryEstimate(null);
+        setEstimateError(false);
+        return;
+      }
+
+      setIsEstimatingDelivery(true);
+      setEstimateError(false);
+
+      try {
+        const res = await fetch("/api/borzo/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dropAddress: dropAddressForEstimate,
+            dropPhone: contactInfo.phone || user?.phone,
+            dropName: contactInfo.name || user?.username,
+          }),
+          signal,
+        });
+        const data = await res.json();
+        if (signal?.aborted) return;
+
+        if (res.ok && data?.is_successful && typeof data.estimatedCost === "number") {
+          setDeliveryEstimate({
+            cost: data.estimatedCost,
+            distanceKm: data.distanceKm ?? null,
+          });
+        } else {
+          setDeliveryEstimate(null);
+          setEstimateError(true);
+        }
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+        setDeliveryEstimate(null);
+        setEstimateError(true);
+      } finally {
+        if (!signal?.aborted) {
+          setIsEstimatingDelivery(false);
+        }
+      }
+    },
+    [orderType, dropAddressForEstimate, contactInfo.phone, contactInfo.name, user?.phone, user?.username]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDeliveryEstimate(controller.signal);
+    return () => controller.abort();
+  }, [fetchDeliveryEstimate]);
 
   // Delivery charges are paid directly by the user upon delivery via Borzo/Porter
   const totalPayable = itemsSubtotal + addonsSubtotal;
@@ -219,6 +293,10 @@ export function Step5PaymentReview() {
       totalAmount: totalPayable,
       subtotal: itemsSubtotal + addonsSubtotal,
       deliveryFee: 0,
+      estimatedDeliveryFee:
+        orderType === "delivery" ? (deliveryEstimate?.cost ?? null) : 0,
+      estimatedDeliveryDistanceKm:
+        orderType === "delivery" ? (deliveryEstimate?.distanceKm ?? null) : null,
       status: "confirmed",
       paymentStatus: "paid",
       dispatchDate: dateDisplay,
@@ -314,17 +392,46 @@ export function Step5PaymentReview() {
           )}
 
           <div className="flex justify-between text-neutral-600">
-            <span>Delivery Charges</span>
+            <span>Est. Delivery Charges</span>
             <span className="font-semibold text-neutral-900">
-              {orderType === "delivery"
-                ? "Paid by user upon delivery"
-                : "FREE (Self-Pickup)"}
+              {orderType !== "delivery" ? (
+                "FREE (Self-Pickup)"
+              ) : isEstimatingDelivery ? (
+                <span className="inline-flex items-center gap-1.5 text-neutral-500 font-normal">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  Calculating...
+                </span>
+              ) : deliveryEstimate ? (
+                <span>
+                  ~₹{Math.round(deliveryEstimate.cost)}
+                  {deliveryEstimate.distanceKm && (
+                    <span className="text-neutral-500 font-normal ml-1">
+                      ({deliveryEstimate.distanceKm} km)
+                    </span>
+                  )}
+                </span>
+              ) : (
+                "Paid by user upon delivery"
+              )}
             </span>
           </div>
 
           {orderType === "delivery" && (
-            <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2.5 text-[11px] text-neutral-600 leading-relaxed">
-              Delivery charges are paid directly by user upon delivery to courier service (Borzo / Porter).
+            <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2.5 text-[11px] text-neutral-600 leading-relaxed flex items-center justify-between gap-2">
+              <span>
+                {deliveryEstimate
+                  ? `Estimated Borzo delivery cost from our Kasarvadavali kitchen to your address (~₹${Math.round(deliveryEstimate.cost)}). Paid directly upon delivery.`
+                  : "Delivery charges are paid directly by user upon delivery to courier service (Borzo / Porter)."}
+              </span>
+              {estimateError && !isEstimatingDelivery && (
+                <button
+                  type="button"
+                  onClick={() => fetchDeliveryEstimate()}
+                  className="shrink-0 text-[#D92121] font-semibold hover:underline cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
             </div>
           )}
 

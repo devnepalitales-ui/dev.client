@@ -48,6 +48,8 @@ export interface ConfirmedOrderData {
   totalAmount: number;
   subtotal: number;
   deliveryFee: number;
+  estimatedDeliveryFee?: number | null;
+  estimatedDeliveryDistanceKm?: string | null;
   status: string;
   paymentStatus: string;
   dispatchDate: string;
