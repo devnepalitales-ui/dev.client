@@ -1781,3 +1781,37 @@ export function formatExternalTrackingUrl(url?: string | null): string {
   return `https://${trimmed}`;
 }
 
+// ─── Cross-Browser Cart Sync ─────────────────────────────────────
+
+export interface SyncedCartResponse {
+  success: boolean;
+  items: Array<{ product: Product; quantity: number }>;
+  addons: Array<{ addon: Addon; quantity: number }>;
+  updatedAt?: string | null;
+}
+
+export async function getClientCart(): Promise<SyncedCartResponse | null> {
+  try {
+    const res = await clientFetch("/cart", { method: "GET" });
+    if (!res.ok) return null;
+    return (await res.json()) as SyncedCartResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveClientCart(payload: {
+  items: Array<{ product: Product; quantity: number }>;
+  addons: Array<{ addon: Addon; quantity: number }>;
+}): Promise<boolean> {
+  try {
+    const res = await clientFetch("/cart", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+

@@ -11,6 +11,8 @@ import React, {
 import {
   getOrderWindowStatus,
   getClientAddons,
+  getClientCart,
+  saveClientCart,
   subscribeToLiveCatalogUpdates,
   type Product,
   type Addon,
@@ -107,7 +109,45 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore quota errors
     }
+
+    // Sync cart to server for authenticated users (cross-browser continuity)
+    try {
+      const token = localStorage.getItem("nt_client_token");
+      if (!token) return;
+    } catch {
+      return;
+    }
+
+    const syncTimer = setTimeout(() => {
+      saveClientCart({ items, addons });
+    }, 600);
+
+    return () => clearTimeout(syncTimer);
   }, [items, addons, hasHydrated]);
+
+  // 2b. Hydrate from server cart if local cart is empty and user is authenticated
+  useEffect(() => {
+    if (!hasHydrated) return;
+    let isCancelled = false;
+    try {
+      const token = localStorage.getItem("nt_client_token");
+      if (!token) return;
+    } catch {
+      return;
+    }
+
+    if (items.length === 0 && addons.length === 0) {
+      getClientCart().then((serverCart) => {
+        if (isCancelled || !serverCart?.success) return;
+        if (serverCart.items.length > 0) setItems(serverCart.items);
+        if (serverCart.addons.length > 0) setAddons(serverCart.addons);
+      });
+    }
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [hasHydrated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 3. Fetch live server order window status
   const fetchStatus = useCallback(async () => {

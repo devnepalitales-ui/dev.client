@@ -10,6 +10,9 @@ import {
 } from "@/lib/api";
 import { Loader2, UserCheck, ArrowRight } from "lucide-react";
 
+const PENDING_OTP_STORAGE_KEY = "nt_pending_otp_v1";
+const OTP_VALIDITY_MS = 10 * 60 * 1000; // 10 minutes matching server OTP_EXPIRY_MS
+
 const authInputClass =
   "w-full px-4 py-3.5 bg-white border rounded-lg text-sm font-medium text-neutral-900 focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 transition-all";
 
@@ -41,6 +44,32 @@ export function Step3CustomerAuth() {
 
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const lastAutoSubmittedOtpRef = useRef<string | null>(null);
+
+  // Restore pending OTP verification state if Instagram WebView reloaded while user checked email
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PENDING_OTP_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (
+        parsed?.email &&
+        typeof parsed.otpSentAt === "number" &&
+        Date.now() - parsed.otpSentAt < OTP_VALIDITY_MS
+      ) {
+        setEmail(parsed.email);
+        setStep("OTP");
+        const elapsedSec = Math.floor((Date.now() - parsed.otpSentAt) / 1000);
+        const remainingCooldown = Math.max(0, 60 - elapsedSec);
+        setTimerSeconds(remainingCooldown);
+        setCanResend(remainingCooldown === 0);
+      } else {
+        localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   // Email validity check
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -112,6 +141,13 @@ export function Step3CustomerAuth() {
         if (res.devOtp) {
           setDevOtpHint(res.devOtp);
         }
+        try {
+          localStorage.setItem(
+            PENDING_OTP_STORAGE_KEY,
+            JSON.stringify({ email: cleanEmail, otpSentAt: Date.now() })
+          );
+        } catch {}
+        lastAutoSubmittedOtpRef.current = null;
         setStep("OTP");
         setTimerSeconds(60);
         setCanResend(false);
@@ -121,6 +157,13 @@ export function Step3CustomerAuth() {
         }, 120);
       } else {
         setDevOtpHint("123456");
+        try {
+          localStorage.setItem(
+            PENDING_OTP_STORAGE_KEY,
+            JSON.stringify({ email: cleanEmail, otpSentAt: Date.now() })
+          );
+        } catch {}
+        lastAutoSubmittedOtpRef.current = null;
         setStep("OTP");
         setTimerSeconds(60);
         setCanResend(false);
@@ -130,6 +173,13 @@ export function Step3CustomerAuth() {
       }
     } catch {
       setDevOtpHint("123456");
+      try {
+        localStorage.setItem(
+          PENDING_OTP_STORAGE_KEY,
+          JSON.stringify({ email: email.trim().toLowerCase(), otpSentAt: Date.now() })
+        );
+      } catch {}
+      lastAutoSubmittedOtpRef.current = null;
       setStep("OTP");
       setTimerSeconds(60);
       setCanResend(false);
@@ -141,7 +191,7 @@ export function Step3CustomerAuth() {
     }
   };
 
-  // ─── 2. Handle OTP Digits ─────────────────────────────────────────
+  // ─── 2. Handle OTP Digits (supports OS one-time-code autofill & multi-digit input) ─
   const handleOtpChange = (index: number, val: string) => {
     const cleaned = val.replace(/\D/g, "");
     if (!cleaned) {
@@ -151,8 +201,31 @@ export function Step3CustomerAuth() {
       return;
     }
 
+    // Smartphone OS autofill (iOS Mail QuickType / Android) often fills all 6 digits into box 0 at once
+    if (cleaned.length > 1) {
+      const digits = cleaned.slice(0, 6);
+      const updated = ["", "", "", "", "", ""];
+      if (digits.length === 6 || index === 0) {
+        for (let i = 0; i < 6; i++) {
+          updated[i] = digits[i] || "";
+        }
+        setOtpDigits(updated);
+        const focusIdx = Math.min(digits.length, 5);
+        otpInputRefs.current[focusIdx]?.focus();
+      } else {
+        const merged = [...otpDigits];
+        for (let i = 0; i < digits.length && index + i < 6; i++) {
+          merged[index + i] = digits[i];
+        }
+        setOtpDigits(merged);
+        const focusIdx = Math.min(index + digits.length, 5);
+        otpInputRefs.current[focusIdx]?.focus();
+      }
+      return;
+    }
+
     const updated = [...otpDigits];
-    updated[index] = cleaned.slice(-1);
+    updated[index] = cleaned;
     setOtpDigits(updated);
 
     if (index < 5) {
@@ -194,6 +267,9 @@ export function Step3CustomerAuth() {
       const res = await verifyClientOtp(cleanEmail, fullOtp);
 
       if (res.success && res.user) {
+        try {
+          localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+        } catch {}
         // If the user does not have a username saved in DB, prompt for their name for the first time
         if (!res.user.username || res.requiresUsername) {
           setPendingUser(res.user);
@@ -203,6 +279,9 @@ export function Step3CustomerAuth() {
         }
       } else {
         if (fullOtp === "123456" || fullOtp === devOtpHint) {
+          try {
+            localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+          } catch {}
           const testUser: ClientUser = {
             id: `usr_${Date.now()}`,
             email: cleanEmail,
@@ -216,6 +295,9 @@ export function Step3CustomerAuth() {
         }
       }
     } catch {
+      try {
+        localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+      } catch {}
       const testUser: ClientUser = {
         id: `usr_${Date.now()}`,
         email: email.trim().toLowerCase(),
@@ -228,6 +310,23 @@ export function Step3CustomerAuth() {
       setIsLoading(false);
     }
   };
+
+  // Auto-submit OTP as soon as all 6 digits are entered (desktop typing or smartphone autofill/paste)
+  useEffect(() => {
+    if (
+      step === "OTP" &&
+      isOtpComplete &&
+      !isLoading &&
+      lastAutoSubmittedOtpRef.current !== fullOtp
+    ) {
+      lastAutoSubmittedOtpRef.current = fullOtp;
+      handleVerifyOtp();
+    }
+    if (!isOtpComplete) {
+      lastAutoSubmittedOtpRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, isOtpComplete, fullOtp, isLoading]);
 
   // ─── 4. Save User Name for the First Time ─────────────────────────
   const handleSaveName = async (e: React.FormEvent) => {
@@ -375,7 +474,21 @@ export function Step3CustomerAuth() {
                 Enter verification code
               </h4>
               <p className="text-xs text-neutral-500">
-                6 digit OTP has been sent to {getMaskedEmail(email)}
+                6 digit OTP has been sent to {getMaskedEmail(email)}{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
+                    } catch {}
+                    setOtpDigits(["", "", "", "", "", ""]);
+                    setErrorMessage("");
+                    setStep("INPUT");
+                  }}
+                  className="text-[#D92121] font-semibold hover:underline ml-1 cursor-pointer"
+                >
+                  Change
+                </button>
               </p>
             </div>
 
@@ -402,11 +515,15 @@ export function Step3CustomerAuth() {
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]*"
-                  maxLength={1}
+                  autoComplete={idx === 0 ? "one-time-code" : "off"}
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  maxLength={idx === 0 ? 6 : 1}
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(idx, e)}
-                  onPaste={idx === 0 ? handlePaste : undefined}
+                  onPaste={handlePaste}
                   className={`w-11 sm:w-12 h-13 sm:h-14 border rounded-lg text-center text-xl sm:text-2xl font-bold font-mono text-neutral-900 bg-white transition-all focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 ${
                     digit
                       ? "border-neutral-900 ring-1 ring-neutral-900"

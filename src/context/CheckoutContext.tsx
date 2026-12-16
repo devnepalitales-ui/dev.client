@@ -124,6 +124,8 @@ const CheckoutContext = createContext<CheckoutContextType | undefined>(undefined
 const USER_STORAGE_KEY = "nt_client_user";
 const TOKEN_STORAGE_KEY = "nt_client_token";
 const LAST_ADDRESS_STORAGE_KEY = "nt_last_checkout_address";
+const CHECKOUT_SESSION_STORAGE_KEY = "nt_checkout_session_v1";
+const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -161,6 +163,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrderData | null>(null);
+  const hasHydratedCheckoutRef = useRef(false);
 
   const [deliveryEstimate, setDeliveryEstimate] = useState<{
     cost: number;
@@ -284,12 +287,83 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
           setAddress(parsedAddr);
         }
       }
+
+      const storedSession = localStorage.getItem(CHECKOUT_SESSION_STORAGE_KEY);
+      if (storedSession) {
+        const parsedSession = JSON.parse(storedSession);
+        if (
+          parsedSession &&
+          typeof parsedSession.updatedAt === "number" &&
+          Date.now() - parsedSession.updatedAt < CHECKOUT_SESSION_TTL_MS
+        ) {
+          if (parsedSession.orderType === "delivery" || parsedSession.orderType === "pickup") {
+            setOrderType(parsedSession.orderType);
+          }
+          if (typeof parsedSession.selectedDate === "string") {
+            setSelectedDate(parsedSession.selectedDate);
+          }
+          if (parsedSession.selectedSlot) {
+            setSelectedSlot(parsedSession.selectedSlot);
+          }
+          if (parsedSession.contactInfo && typeof parsedSession.contactInfo === "object") {
+            setContactInfo((prev) => ({ ...prev, ...parsedSession.contactInfo }));
+          }
+          if (
+            parsedSession.currentStep &&
+            parsedSession.currentStep !== "ORDER_SUCCESS" &&
+            !parsedSession.isAuthStandalone
+          ) {
+            setCurrentStep(parsedSession.currentStep);
+            if (parsedSession.isCheckoutOpen) {
+              setIsCheckoutOpen(true);
+            }
+          }
+        } else {
+          localStorage.removeItem(CHECKOUT_SESSION_STORAGE_KEY);
+        }
+      }
     } catch {
       // Storage access blocked or invalid
+    } finally {
+      hasHydratedCheckoutRef.current = true;
     }
 
     refreshUserAndAddresses();
   }, [refreshUserAndAddresses]);
+
+  // Persist checkout wizard state across Instagram WebView reloads
+  useEffect(() => {
+    if (!hasHydratedCheckoutRef.current) return;
+    try {
+      if (currentStep === "ORDER_SUCCESS") {
+        localStorage.removeItem(CHECKOUT_SESSION_STORAGE_KEY);
+        return;
+      }
+      localStorage.setItem(
+        CHECKOUT_SESSION_STORAGE_KEY,
+        JSON.stringify({
+          isCheckoutOpen,
+          isAuthStandalone,
+          currentStep,
+          orderType,
+          selectedDate,
+          selectedSlot,
+          contactInfo,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [
+    isCheckoutOpen,
+    isAuthStandalone,
+    currentStep,
+    orderType,
+    selectedDate,
+    selectedSlot,
+    contactInfo,
+  ]);
 
   const isLoggedIn = useMemo(() => {
     if (!user) return false;
@@ -561,6 +635,11 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     setSelectedDate("");
     setIsCheckoutOpen(false);
     setIsAuthStandalone(false);
+    try {
+      localStorage.removeItem(CHECKOUT_SESSION_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
   }, []);
 
   // Save address whenever it changes and user is on address step
