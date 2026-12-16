@@ -2,14 +2,14 @@
 
 import React, { useEffect, useRef } from "react";
 import gsap from "gsap";
-import { useCheckout, type CheckoutStep } from "@/context/CheckoutContext";
+import { useCheckout } from "@/context/CheckoutContext";
 import { Step1OrderType } from "./Step1OrderType";
 import { Step2DeliverySlot } from "./Step2DeliverySlot";
 import { Step3CustomerAuth } from "./Step3CustomerAuth";
 import { Step4AddressDetails } from "./Step4AddressDetails";
 import { Step5PaymentReview } from "./Step5PaymentReview";
 import { Step6OrderSuccess } from "./Step6OrderSuccess";
-import { X, ChevronLeft, ShoppingBag } from "lucide-react";
+import { X, ChevronLeft } from "lucide-react";
 
 export function CheckoutModal() {
   const {
@@ -18,14 +18,13 @@ export function CheckoutModal() {
     currentStep,
     prevStep,
     orderType,
+    isLoggedIn,
     isAuthStandalone,
   } = useCheckout();
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const stepBodyRef = useRef<HTMLDivElement>(null);
-  const isFirstRender = useRef(true);
 
   useEffect(() => {
     if (stepBodyRef.current) {
@@ -33,87 +32,36 @@ export function CheckoutModal() {
     }
   }, [currentStep, isCheckoutOpen]);
 
-  // Initial GSAP setup
+  // Entrance animation & scroll lock whenever modal is open
   useEffect(() => {
-    if (containerRef.current && backdropRef.current && panelRef.current) {
-      gsap.set(containerRef.current, { autoAlpha: 0, pointerEvents: "none" });
-      gsap.set(backdropRef.current, { opacity: 0 });
-      gsap.set(panelRef.current, { scale: 0.95, opacity: 0, y: 20 });
-    }
-  }, []);
+    if (!isCheckoutOpen) return;
 
-  // GSAP animation for open/close
-  useEffect(() => {
-    const container = containerRef.current;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    if (
+      typeof window !== "undefined" &&
+      (window as unknown as { lenis?: { stop: () => void } }).lenis
+    ) {
+      (window as unknown as { lenis?: { stop: () => void } }).lenis?.stop();
+    }
+
     const backdrop = backdropRef.current;
     const panel = panelRef.current;
-    if (!container || !backdrop || !panel) return;
-
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      if (!isCheckoutOpen) return;
-    }
-
-    gsap.killTweensOf([container, backdrop, panel]);
-
-    if (isCheckoutOpen) {
-      document.body.style.overflow = "hidden";
-      if (
-        typeof window !== "undefined" &&
-        (window as unknown as { lenis?: { stop: () => void } }).lenis
-      ) {
-        (window as unknown as { lenis?: { stop: () => void } }).lenis?.stop();
-      }
-
-      gsap.set(container, { autoAlpha: 1, pointerEvents: "auto" });
-
-      const tl = gsap.timeline();
-      tl.fromTo(
+    if (backdrop && panel) {
+      gsap.fromTo(
         backdrop,
         { opacity: 0 },
-        { opacity: 1, duration: 0.25, ease: "power2.out" },
-        0
+        { opacity: 1, duration: 0.22, ease: "power2.out" }
       );
-      tl.fromTo(
+      gsap.fromTo(
         panel,
-        { scale: 0.95, opacity: 0, y: 16 },
-        { scale: 1, opacity: 1, y: 0, duration: 0.32, ease: "back.out(1.1)" },
-        0.04
+        { scale: 0.96, opacity: 0, y: 14 },
+        { scale: 1, opacity: 1, y: 0, duration: 0.28, ease: "back.out(1.1)" }
       );
-    } else {
-      const tl = gsap.timeline({
-        onComplete: () => {
-          gsap.set(container, { autoAlpha: 0, pointerEvents: "none" });
-          document.body.style.overflow = "";
-          if (
-            typeof window !== "undefined" &&
-            (window as unknown as { lenis?: { start: () => void } }).lenis
-          ) {
-            (window as unknown as { lenis?: { start: () => void } }).lenis?.start();
-          }
-        },
-      });
-
-      tl.to(panel, { scale: 0.95, opacity: 0, y: 12, duration: 0.22, ease: "power2.in" }, 0);
-      tl.to(backdrop, { opacity: 0, duration: 0.22, ease: "power2.in" }, 0.04);
     }
-  }, [isCheckoutOpen]);
 
-  // Keyboard Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isCheckoutOpen && currentStep !== "ORDER_SUCCESS") {
-        closeCheckout();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isCheckoutOpen, currentStep, closeCheckout]);
-
-  // Cleanup on unmount
-  useEffect(() => {
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
       if (
         typeof window !== "undefined" &&
         (window as unknown as { lenis?: { start: () => void } }).lenis
@@ -121,7 +69,21 @@ export function CheckoutModal() {
         (window as unknown as { lenis?: { start: () => void } }).lenis?.start();
       }
     };
-  }, []);
+  }, [isCheckoutOpen]);
+
+  // Keyboard Escape
+  useEffect(() => {
+    if (!isCheckoutOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && currentStep !== "ORDER_SUCCESS") {
+        closeCheckout();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isCheckoutOpen, currentStep, closeCheckout]);
+
+  if (!isCheckoutOpen) return null;
 
   const getStepTitle = (): string => {
     switch (currentStep) {
@@ -134,7 +96,7 @@ export function CheckoutModal() {
       case "USER_DETAILS":
         return orderType === "delivery" ? "Address Details" : "Pickup Details";
       case "PAYMENT":
-        return "Checkout";
+        return isLoggedIn ? "Checkout" : "Verification";
       case "ORDER_SUCCESS":
         return "Order Confirmed";
       default:
@@ -144,17 +106,17 @@ export function CheckoutModal() {
 
   const canGoBack =
     currentStep !== "ORDER_TYPE" &&
+    currentStep !== "PAYMENT" &&
     currentStep !== "ORDER_SUCCESS" &&
     (!isAuthStandalone || currentStep !== "AUTH_LOGIN");
 
   return (
     <div
-      ref={containerRef}
       role="dialog"
       aria-modal="true"
       aria-label="Checkout Wizard"
       data-lenis-prevent
-      className="fixed inset-0 z-50 overflow-y-auto invisible pointer-events-none flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-[60] overflow-y-auto flex items-center justify-center p-3 sm:p-5"
     >
       {/* ─── Backdrop Overlay ────────────────────────────────────── */}
       <div
@@ -162,7 +124,7 @@ export function CheckoutModal() {
         onClick={() => {
           if (currentStep !== "ORDER_SUCCESS") closeCheckout();
         }}
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs cursor-pointer opacity-0"
+        className="fixed inset-0 bg-black/60 backdrop-blur-xs cursor-pointer"
       />
 
       {/* ─── Modal Dialog Panel (Compact Branded Card) ────────────── */}

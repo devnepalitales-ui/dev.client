@@ -124,13 +124,15 @@ const CheckoutContext = createContext<CheckoutContextType | undefined>(undefined
 const USER_STORAGE_KEY = "nt_client_user";
 const TOKEN_STORAGE_KEY = "nt_client_token";
 const LAST_ADDRESS_STORAGE_KEY = "nt_last_checkout_address";
+const LAST_CONTACT_STORAGE_KEY = "nt_last_contact_info_v1";
+const PREFERRED_ORDER_TYPE_KEY = "nt_preferred_order_type_v1";
 const CHECKOUT_SESSION_STORAGE_KEY = "nt_checkout_session_v1";
 const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isAuthStandalone, setIsAuthStandalone] = useState(false);
-  const [currentStep, setCurrentStep] = useState<CheckoutStep>("ORDER_TYPE");
+  const [currentStep, setCurrentStep] = useState<CheckoutStep>("PAYMENT");
   const [orderType, setOrderType] = useState<OrderType>("delivery");
   const [orderSettings, setOrderSettings] =
     useState<ClientOrderSettings>(DEFAULT_CLIENT_ORDER_SETTINGS);
@@ -286,6 +288,26 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         if (parsedAddr && typeof parsedAddr === "object") {
           setAddress(parsedAddr);
         }
+      }
+
+      const storedContact = localStorage.getItem(LAST_CONTACT_STORAGE_KEY);
+      if (storedContact) {
+        const parsedContact = JSON.parse(storedContact);
+        if (parsedContact && typeof parsedContact === "object") {
+          setContactInfo((prev) => ({
+            ...prev,
+            name: prev.name?.trim() ? prev.name : (parsedContact.name || ""),
+            phone: prev.phone?.trim()
+              ? prev.phone
+              : normalizeIndianPhone(parsedContact.phone),
+            email: prev.email?.trim() ? prev.email : (parsedContact.email || ""),
+          }));
+        }
+      }
+
+      const preferredMode = localStorage.getItem(PREFERRED_ORDER_TYPE_KEY);
+      if (preferredMode === "delivery" || preferredMode === "pickup") {
+        setOrderType(preferredMode);
       }
 
       const storedSession = localStorage.getItem(CHECKOUT_SESSION_STORAGE_KEY);
@@ -504,7 +526,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
 
   const openCheckout = useCallback(() => {
     setIsAuthStandalone(false);
-    setCurrentStep("ORDER_TYPE");
+    setCurrentStep("PAYMENT");
     setIsCheckoutOpen(true);
   }, []);
 
@@ -562,25 +584,12 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   const nextStep = useCallback(() => {
     setCurrentStep((prev) => {
       switch (prev) {
-        case "ORDER_TYPE":
-          return "DELIVERY_SLOT";
-
-        case "DELIVERY_SLOT":
-          // If customer is already logged in, skip the auth popup directly to address/user details
-          if (isLoggedIn) {
-            return "USER_DETAILS";
-          }
-          return "AUTH_LOGIN";
-
         case "AUTH_LOGIN":
           if (isAuthStandalone) {
             setIsCheckoutOpen(false);
             setIsAuthStandalone(false);
-            return "ORDER_TYPE";
+            return "PAYMENT";
           }
-          return "USER_DETAILS";
-
-        case "USER_DETAILS":
           return "PAYMENT";
 
         case "PAYMENT":
@@ -590,46 +599,32 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
           return "ORDER_SUCCESS";
 
         default:
-          return "ORDER_TYPE";
+          return "PAYMENT";
       }
     });
-  }, [isLoggedIn, isAuthStandalone]);
+  }, [isAuthStandalone]);
 
   const prevStep = useCallback(() => {
     setCurrentStep((prev) => {
       switch (prev) {
-        case "ORDER_TYPE":
-          return "ORDER_TYPE";
-
-        case "DELIVERY_SLOT":
-          return "ORDER_TYPE";
-
         case "AUTH_LOGIN":
           if (isAuthStandalone) {
             setIsCheckoutOpen(false);
             setIsAuthStandalone(false);
-            return "ORDER_TYPE";
           }
-          return "DELIVERY_SLOT";
-
-        case "USER_DETAILS":
-          // If user was logged in before, back goes to slot selection
-          return isLoggedIn ? "DELIVERY_SLOT" : "AUTH_LOGIN";
-
-        case "PAYMENT":
-          return "USER_DETAILS";
+          return "PAYMENT";
 
         case "ORDER_SUCCESS":
           return "ORDER_SUCCESS";
 
         default:
-          return "ORDER_TYPE";
+          return "PAYMENT";
       }
     });
-  }, [isLoggedIn, isAuthStandalone]);
+  }, [isAuthStandalone]);
 
   const resetCheckout = useCallback(() => {
-    setCurrentStep("ORDER_TYPE");
+    setCurrentStep("PAYMENT");
     setConfirmedOrder(null);
     setSelectedSlot(null);
     setSelectedDate("");
@@ -642,9 +637,9 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Save address whenever it changes and user is on address step
+  // Save address whenever it changes
   useEffect(() => {
-    if (address.street || address.building) {
+    if (address.street || address.building || address.addressLine1 || address.addressLine2) {
       try {
         localStorage.setItem(LAST_ADDRESS_STORAGE_KEY, JSON.stringify(address));
       } catch {
@@ -652,6 +647,35 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
       }
     }
   }, [address]);
+
+  // Persist user's preferred delivery/pickup mode
+  useEffect(() => {
+    if (!hasHydratedCheckoutRef.current) return;
+    try {
+      localStorage.setItem(PREFERRED_ORDER_TYPE_KEY, orderType);
+    } catch {
+      // ignore
+    }
+  }, [orderType]);
+
+  // Persist contact info (name, phone, email) so user doesn't have to re-enter
+  useEffect(() => {
+    if (!hasHydratedCheckoutRef.current) return;
+    if (contactInfo.name || contactInfo.phone || contactInfo.email) {
+      try {
+        localStorage.setItem(
+          LAST_CONTACT_STORAGE_KEY,
+          JSON.stringify({
+            name: contactInfo.name,
+            phone: contactInfo.phone,
+            email: contactInfo.email,
+          })
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }, [contactInfo.name, contactInfo.phone, contactInfo.email]);
 
   return (
     <CheckoutContext.Provider

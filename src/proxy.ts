@@ -249,7 +249,7 @@ Information regarding ingredients used in our kitchen including gluten (wheat fl
   }
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const acceptHeader = request.headers.get("accept");
 

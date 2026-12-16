@@ -21,7 +21,7 @@ import { gsap } from "@/lib/gsap";
 import { formatMessageTime12, formatCartNotice } from "@/lib/api";
 
 export function CartDrawer() {
-  const { openCheckout } = useCheckout();
+  const { openCheckout, orderType } = useCheckout();
   const {
     items,
     addons,
@@ -631,9 +631,13 @@ export function CartDrawer() {
                 )}
 
                 <div className="flex justify-between items-center">
-                  <span className="truncate pr-2">Delivery (All over Mumbai via Porter)</span>
+                  <span className="truncate pr-2">
+                    {orderType === "delivery"
+                      ? "Delivery (All over Mumbai via Porter)"
+                      : "Self-Pickup (Kasarvadavali Kitchen)"}
+                  </span>
                   <span className="font-semibold text-neutral-900 shrink-0 text-right">
-                    Paid upon delivery
+                    {orderType === "delivery" ? "Paid upon delivery" : "FREE (₹0)"}
                   </span>
                 </div>
 
@@ -657,9 +661,7 @@ export function CartDrawer() {
                   onClick={() => {
                     if (!isOpenNow) return;
                     closeCart();
-                    setTimeout(() => {
-                      openCheckout();
-                    }, 180);
+                    openCheckout();
                   }}
                   className={`w-full font-secondary font-bold py-3 px-4 rounded-full text-xs sm:text-sm tracking-wider uppercase transition-all shadow-sm flex items-center justify-center gap-2 ${
                     isOpenNow
@@ -669,7 +671,7 @@ export function CartDrawer() {
                 >
                   <span>
                     {isOpenNow
-                      ? "Proceed to Checkout"
+                      ? "Place Order"
                       : orderWindowStatus?.windowState === "after"
                       ? "Ordering Closed for Today"
                       : "Ordering Currently Closed"}

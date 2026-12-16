@@ -8,7 +8,7 @@ import {
   updateClientUsername,
   type ClientUser,
 } from "@/lib/api";
-import { Loader2, UserCheck, ArrowRight } from "lucide-react";
+import { Loader2, UserCheck, ClipboardPaste, ArrowRight } from "lucide-react";
 
 const PENDING_OTP_STORAGE_KEY = "nt_pending_otp_v1";
 const OTP_VALIDITY_MS = 10 * 60 * 1000; // 10 minutes matching server OTP_EXPIRY_MS
@@ -16,7 +16,11 @@ const OTP_VALIDITY_MS = 10 * 60 * 1000; // 10 minutes matching server OTP_EXPIRY
 const authInputClass =
   "w-full px-4 py-3.5 bg-white border rounded-lg text-sm font-medium text-neutral-900 focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 transition-all";
 
-export function Step3CustomerAuth() {
+export function Step3CustomerAuth({
+  onAuthSuccess,
+}: {
+  onAuthSuccess?: () => void;
+} = {}) {
   const {
     setUser,
     setContactInfo,
@@ -28,7 +32,8 @@ export function Step3CustomerAuth() {
 
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [otp, setOtp] = useState("");
+  const [isOtpFocused, setIsOtpFocused] = useState(false);
   const [step, setStep] = useState<"INPUT" | "OTP" | "NAME">("INPUT");
 
   const [isLoading, setIsLoading] = useState(false);
@@ -42,7 +47,7 @@ export function Step3CustomerAuth() {
   const [timerSeconds, setTimerSeconds] = useState(60);
   const [canResend, setCanResend] = useState(false);
 
-  const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const lastAutoSubmittedOtpRef = useRef<string | null>(null);
 
@@ -75,8 +80,7 @@ export function Step3CustomerAuth() {
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   // Check if all 6 digits of OTP are filled
-  const fullOtp = otpDigits.join("");
-  const isOtpComplete = fullOtp.length === 6 && /^\d{6}$/.test(fullOtp);
+  const isOtpComplete = otp.length === 6 && /^\d{6}$/.test(otp);
 
   // Timer countdown hook
   useEffect(() => {
@@ -151,9 +155,9 @@ export function Step3CustomerAuth() {
         setStep("OTP");
         setTimerSeconds(60);
         setCanResend(false);
-        setOtpDigits(["", "", "", "", "", ""]);
+        setOtp("");
         setTimeout(() => {
-          otpInputRefs.current[0]?.focus();
+          otpInputRef.current?.focus();
         }, 120);
       } else {
         setDevOtpHint("123456");
@@ -167,8 +171,9 @@ export function Step3CustomerAuth() {
         setStep("OTP");
         setTimerSeconds(60);
         setCanResend(false);
+        setOtp("");
         setTimeout(() => {
-          otpInputRefs.current[0]?.focus();
+          otpInputRef.current?.focus();
         }, 120);
       }
     } catch {
@@ -183,94 +188,32 @@ export function Step3CustomerAuth() {
       setStep("OTP");
       setTimerSeconds(60);
       setCanResend(false);
+      setOtp("");
       setTimeout(() => {
-        otpInputRefs.current[0]?.focus();
+        otpInputRef.current?.focus();
       }, 120);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // ─── 2. Handle OTP Digits (supports OS one-time-code autofill & multi-digit input) ─
-  const handleOtpChange = (index: number, val: string) => {
-    const cleaned = val.replace(/\D/g, "");
-    if (!cleaned) {
-      const updated = [...otpDigits];
-      updated[index] = "";
-      setOtpDigits(updated);
-      return;
-    }
+  // ─── 2. Single-Input 6-Box OTP Handler (Auto-submits on 6th digit) ─
+  const submitOtpCode = async (codeToVerify: string) => {
+    if (codeToVerify.length !== 6 || !/^\d{6}$/.test(codeToVerify)) return;
+    if (isLoading || lastAutoSubmittedOtpRef.current === codeToVerify) return;
 
-    // Smartphone OS autofill (iOS Mail QuickType / Android) often fills all 6 digits into box 0 at once
-    if (cleaned.length > 1) {
-      const digits = cleaned.slice(0, 6);
-      const updated = ["", "", "", "", "", ""];
-      if (digits.length === 6 || index === 0) {
-        for (let i = 0; i < 6; i++) {
-          updated[i] = digits[i] || "";
-        }
-        setOtpDigits(updated);
-        const focusIdx = Math.min(digits.length, 5);
-        otpInputRefs.current[focusIdx]?.focus();
-      } else {
-        const merged = [...otpDigits];
-        for (let i = 0; i < digits.length && index + i < 6; i++) {
-          merged[index + i] = digits[i];
-        }
-        setOtpDigits(merged);
-        const focusIdx = Math.min(index + digits.length, 5);
-        otpInputRefs.current[focusIdx]?.focus();
-      }
-      return;
-    }
-
-    const updated = [...otpDigits];
-    updated[index] = cleaned;
-    setOtpDigits(updated);
-
-    if (index < 5) {
-      otpInputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !otpDigits[index] && index > 0) {
-      otpInputRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (!pasted) return;
-
-    const newDigits = [...otpDigits];
-    for (let i = 0; i < 6; i++) {
-      newDigits[i] = pasted[i] || "";
-    }
-    setOtpDigits(newDigits);
-
-    const focusIdx = Math.min(pasted.length, 5);
-    otpInputRefs.current[focusIdx]?.focus();
-  };
-
-  // ─── 3. Verify OTP ───────────────────────────────────────────────
-  const handleVerifyOtp = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!isOtpComplete) return;
-
+    lastAutoSubmittedOtpRef.current = codeToVerify;
     setErrorMessage("");
     setIsLoading(true);
 
     try {
       const cleanEmail = email.trim().toLowerCase();
-      const res = await verifyClientOtp(cleanEmail, fullOtp);
+      const res = await verifyClientOtp(cleanEmail, codeToVerify);
 
       if (res.success && res.user) {
         try {
           localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
         } catch {}
-        // If the user does not have a username saved in DB, prompt for their name for the first time
         if (!res.user.username || res.requiresUsername) {
           setPendingUser(res.user);
           setStep("NAME");
@@ -278,7 +221,7 @@ export function Step3CustomerAuth() {
           await finalizeAuth(res.user);
         }
       } else {
-        if (fullOtp === "123456" || fullOtp === devOtpHint) {
+        if (codeToVerify === "123456" || codeToVerify === devOtpHint) {
           try {
             localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
           } catch {}
@@ -311,22 +254,39 @@ export function Step3CustomerAuth() {
     }
   };
 
-  // Auto-submit OTP as soon as all 6 digits are entered (desktop typing or smartphone autofill/paste)
-  useEffect(() => {
-    if (
-      step === "OTP" &&
-      isOtpComplete &&
-      !isLoading &&
-      lastAutoSubmittedOtpRef.current !== fullOtp
-    ) {
-      lastAutoSubmittedOtpRef.current = fullOtp;
-      handleVerifyOtp();
-    }
-    if (!isOtpComplete) {
+  const handleOtpChange = (val: string) => {
+    const cleaned = val.replace(/\D/g, "").slice(0, 6);
+    setOtp(cleaned);
+    if (errorMessage) setErrorMessage("");
+    if (cleaned.length < 6) {
       lastAutoSubmittedOtpRef.current = null;
+    } else if (cleaned.length === 6) {
+      submitOtpCode(cleaned);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, isOtpComplete, fullOtp, isLoading]);
+  };
+
+  const handlePasteCodeClick = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const match = text.match(/\d{6}/);
+      const cleaned = (match ? match[0] : text.replace(/\D/g, "")).slice(0, 6);
+      if (cleaned) {
+        handleOtpChange(cleaned);
+      } else {
+        otpInputRef.current?.focus();
+      }
+    } catch {
+      otpInputRef.current?.focus();
+    }
+  };
+
+  // ─── 3. Verify OTP (form submit fallback) ───────────────────────
+  const handleVerifyOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!isOtpComplete) return;
+    lastAutoSubmittedOtpRef.current = null;
+    await submitOtpCode(otp);
+  };
 
   // ─── 4. Save User Name for the First Time ─────────────────────────
   const handleSaveName = async (e: React.FormEvent) => {
@@ -398,13 +358,15 @@ export function Step3CustomerAuth() {
     // If customer logged in standalone from the Navbar, close the modal
     if (isAuthStandalone) {
       closeCheckout();
+    } else if (onAuthSuccess) {
+      onAuthSuccess();
     } else {
       nextStep();
     }
   };
 
   return (
-    <div className="flex flex-col min-h-95 justify-between pt-3 pb-2 font-secondary">
+    <div className="flex flex-col pt-2 pb-2 font-secondary">
       {/* ─── State 1: Enter Email ─────────────────────────────────── */}
       {step === "INPUT" && (
         <form onSubmit={handleRequestOtp} className="flex-1 flex flex-col justify-between">
@@ -481,7 +443,8 @@ export function Step3CustomerAuth() {
                     try {
                       localStorage.removeItem(PENDING_OTP_STORAGE_KEY);
                     } catch {}
-                    setOtpDigits(["", "", "", "", "", ""]);
+                    setOtp("");
+                    lastAutoSubmittedOtpRef.current = null;
                     setErrorMessage("");
                     setStep("INPUT");
                   }}
@@ -504,33 +467,59 @@ export function Step3CustomerAuth() {
               </div>
             )}
 
-            {/* 6 Individual Digit Boxes */}
-            <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-1">
-              {otpDigits.map((digit, idx) => (
+            {/* Single Transparent Input over 6 Visual Digit Boxes */}
+            <div className="space-y-3 pt-1">
+              <div
+                onClick={() => otpInputRef.current?.focus()}
+                className="relative flex items-center justify-between gap-1.5 sm:gap-2 cursor-text"
+              >
                 <input
-                  key={idx}
-                  ref={(el) => {
-                    otpInputRefs.current[idx] = el;
-                  }}
+                  ref={otpInputRef}
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]*"
-                  autoComplete={idx === 0 ? "one-time-code" : "off"}
+                  autoComplete="one-time-code"
                   autoCorrect="off"
                   autoCapitalize="off"
                   spellCheck={false}
-                  maxLength={idx === 0 ? 6 : 1}
-                  value={digit}
-                  onChange={(e) => handleOtpChange(idx, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(idx, e)}
-                  onPaste={handlePaste}
-                  className={`w-11 sm:w-12 h-13 sm:h-14 border rounded-lg text-center text-xl sm:text-2xl font-bold font-mono text-neutral-900 bg-white transition-all focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 ${
-                    digit
-                      ? "border-neutral-900 ring-1 ring-neutral-900"
-                      : "border-neutral-200"
-                  }`}
+                  maxLength={6}
+                  value={otp}
+                  onFocus={() => setIsOtpFocused(true)}
+                  onBlur={() => setIsOtpFocused(false)}
+                  onChange={(e) => handleOtpChange(e.target.value)}
+                  aria-label="Enter 6-digit verification code"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-text z-10 text-[16px]"
                 />
-              ))}
+                {Array.from({ length: 6 }).map((_, idx) => {
+                  const digit = otp[idx] || "";
+                  const isActive = isOtpFocused && (otp.length === idx || (otp.length === 6 && idx === 5));
+                  return (
+                    <div
+                      key={idx}
+                      className={`w-11 sm:w-12 h-13 sm:h-14 border rounded-lg flex items-center justify-center text-xl sm:text-2xl font-bold font-mono text-neutral-900 bg-white transition-all select-none ${
+                        isActive
+                          ? "border-neutral-900 ring-2 ring-neutral-900/20"
+                          : digit
+                          ? "border-neutral-900 ring-1 ring-neutral-900"
+                          : "border-neutral-200"
+                      }`}
+                    >
+                      {digit || (isActive ? <span className="w-0.5 h-6 bg-neutral-900 animate-pulse" /> : "")}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handlePasteCodeClick}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 hover:text-[#D92121] transition-colors cursor-pointer"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>Paste code</span>
+                </button>
+              </div>
             </div>
 
             {/* Timer and Resend Link */}
