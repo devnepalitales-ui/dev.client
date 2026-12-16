@@ -20,7 +20,7 @@ const NOTICE_ITEMS = [
   },
   {
     icon: Truck,
-    text: "We do not take responsibility or guarantee of delivery once the order has been handed over to the third party service.",
+    text: "We do not take responsibility or guarantee of delivery once the order has been handed over to the third party service. Though we will co-ordinate with the driver if needed.",
   },
   {
     icon: Clock,
