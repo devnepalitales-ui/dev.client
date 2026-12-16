@@ -11,7 +11,8 @@ import {
   Cookie,
 } from "lucide-react";
 
-const STORAGE_KEY = "nepali_tales_cookie_consent";
+const COOKIE_STORAGE_KEY = "nepali_tales_cookie_consent";
+const VISIT_NOTICE_SESSION_KEY = "nt_delivery_notice_dismissed";
 
 const NOTICE_ITEMS = [
   {
@@ -34,15 +35,22 @@ const NOTICE_ITEMS = [
 
 export function CookieConsent() {
   const [isVisible, setIsVisible] = useState(false);
+  const [showCookieSection, setShowCookieSection] = useState(true);
   const [allowOptionalCookies, setAllowOptionalCookies] = useState(true);
 
   useEffect(() => {
     try {
-      const consent = localStorage.getItem(STORAGE_KEY);
-      if (!consent) {
+      const cookieChoice = localStorage.getItem(COOKIE_STORAGE_KEY);
+      const hasAcceptedCookies = cookieChoice === "accepted";
+      setShowCookieSection(!hasAcceptedCookies);
+
+      // Delivery notice pops up once per visit (sessionStorage)
+      const dismissedThisVisit = sessionStorage.getItem(VISIT_NOTICE_SESSION_KEY);
+      if (!dismissedThisVisit) {
         setIsVisible(true);
       }
     } catch {
+      setShowCookieSection(true);
       setIsVisible(true);
     }
   }, []);
@@ -58,12 +66,15 @@ export function CookieConsent() {
 
   const handleContinue = () => {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        allowOptionalCookies ? "accepted" : "declined"
-      );
+      sessionStorage.setItem(VISIT_NOTICE_SESSION_KEY, "true");
+      if (showCookieSection) {
+        localStorage.setItem(
+          COOKIE_STORAGE_KEY,
+          allowOptionalCookies ? "accepted" : "declined"
+        );
+      }
     } catch {
-      // Ignore localStorage write error
+      // Ignore storage write error
     }
     setIsVisible(false);
   };
@@ -91,7 +102,7 @@ export function CookieConsent() {
 
         {/* Scrollable Body */}
         <div className="px-6 py-4 overflow-y-auto space-y-4 font-secondary">
-          {/* Delivery & Order Notices */}
+          {/* Delivery & Order Notices (shown on every new visit) */}
           <ul className="divide-y divide-neutral-100">
             {NOTICE_ITEMS.map((item, idx) => {
               const Icon = item.icon;
@@ -110,60 +121,62 @@ export function CookieConsent() {
             })}
           </ul>
 
-          {/* Combined Cookie Settings */}
-          <div className="rounded-xl border border-neutral-200/80 bg-neutral-50 p-3.5 space-y-2.5 text-left">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Cookie className="w-4 h-4 text-neutral-700 shrink-0" />
-                <span className="text-xs font-bold text-neutral-900">
-                  Cookie Settings
-                </span>
+          {/* Cookie Settings (shown until user accepts) */}
+          {showCookieSection && (
+            <div className="rounded-xl border border-neutral-200/80 bg-neutral-50 p-3.5 space-y-2.5 text-left">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Cookie className="w-4 h-4 text-neutral-700 shrink-0" />
+                  <span className="text-xs font-bold text-neutral-900">
+                    Cookie Settings
+                  </span>
+                </div>
+
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <span className="text-[11px] font-medium text-neutral-600">
+                    {allowOptionalCookies ? "All Cookies" : "Essential Only"}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={allowOptionalCookies}
+                    aria-label="Allow optional analytics and preference cookies"
+                    onClick={() => setAllowOptionalCookies((prev) => !prev)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      allowOptionalCookies ? "bg-emerald-600" : "bg-neutral-300"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                        allowOptionalCookies ? "translate-x-4.5" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </label>
               </div>
 
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                <span className="text-[11px] font-medium text-neutral-600">
-                  {allowOptionalCookies ? "All Cookies" : "Essential Only"}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={allowOptionalCookies}
-                  aria-label="Allow optional analytics and preference cookies"
-                  onClick={() => setAllowOptionalCookies((prev) => !prev)}
-                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                    allowOptionalCookies ? "bg-emerald-600" : "bg-neutral-300"
-                  }`}
+              <p className="text-[11px] leading-relaxed text-neutral-600">
+                We use essential cookies for your cart and ordering flow, plus
+                optional cookies to improve performance. Read our{" "}
+                <Link
+                  href="/privacy-policy"
+                  prefetch={false}
+                  className="font-semibold text-[#D92121] underline hover:text-[#b81b1b]"
                 >
-                  <span
-                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-                      allowOptionalCookies ? "translate-x-4.5" : "translate-x-1"
-                    }`}
-                  />
-                </button>
-              </label>
+                  Privacy Policy
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/terms-and-conditions"
+                  prefetch={false}
+                  className="font-semibold text-[#D92121] underline hover:text-[#b81b1b]"
+                >
+                  Terms &amp; Conditions
+                </Link>
+                .
+              </p>
             </div>
-
-            <p className="text-[11px] leading-relaxed text-neutral-600">
-              We use essential cookies for your cart and ordering flow, plus
-              optional cookies to improve performance. Read our{" "}
-              <Link
-                href="/privacy-policy"
-                prefetch={false}
-                className="font-semibold text-[#D92121] underline hover:text-[#b81b1b]"
-              >
-                Privacy Policy
-              </Link>{" "}
-              and{" "}
-              <Link
-                href="/terms-and-conditions"
-                prefetch={false}
-                className="font-semibold text-[#D92121] underline hover:text-[#b81b1b]"
-              >
-                Terms &amp; Conditions
-              </Link>
-              .
-            </p>
-          </div>
+          )}
         </div>
 
         {/* Footer Action */}
