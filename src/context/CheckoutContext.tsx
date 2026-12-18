@@ -497,38 +497,6 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  // Prefetch delivery estimate in the background as soon as a valid address is available
-  useEffect(() => {
-    if (orderType !== "delivery") {
-      setDeliveryEstimate(null);
-      setDeliveryEstimateError(false);
-      return;
-    }
-
-    const line1 = (address.addressLine1 || address.building || "").trim();
-    const line2 = (address.addressLine2 || address.street || "").trim();
-    const cleanPin = (address.pincode || "").replace(/\D/g, "");
-    if (!line1 || !line2 || cleanPin.length !== 6) {
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      refreshDeliveryEstimate();
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [
-    orderType,
-    address.addressLine1,
-    address.building,
-    address.addressLine2,
-    address.street,
-    address.landmark,
-    address.city,
-    address.pincode,
-    refreshDeliveryEstimate,
-  ]);
-
   const openCheckout = useCallback(() => {
     setIsAuthStandalone(false);
     setCurrentStep("PAYMENT");
