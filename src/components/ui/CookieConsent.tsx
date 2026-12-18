@@ -34,7 +34,7 @@ const NOTICE_ITEMS = [
   },
   {
     icon: MessageCircle,
-    text: "You'll get an SMS or WhatsApp with a tracking link — make sure your number's right!",
+    text: "You'll get an email or WhatsApp with a tracking link, make sure your email and number are right!",
   },
 ];
 
