@@ -7,6 +7,7 @@ import {
   Megaphone,
   Truck,
   Clock,
+  Timer,
   MessageCircle,
   Cookie,
 } from "lucide-react";
@@ -22,6 +23,10 @@ const NOTICE_ITEMS = [
   {
     icon: Truck,
     text: "We do not take responsibility or guarantee of delivery once the order has been handed over to the third party service. Though we will co-ordinate with the driver if needed.",
+  },
+  {
+    icon: Timer,
+    text: "As deliveries are handled by a third-party service, your order may arrive up to 30 minutes early or late.",
   },
   {
     icon: Clock,
