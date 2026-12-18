@@ -51,10 +51,6 @@ export function Step5PaymentReview() {
     setUser,
     isLoggedIn,
     isLoadingAddresses,
-    deliveryEstimate,
-    isEstimatingDelivery,
-    deliveryEstimateError,
-    refreshDeliveryEstimate,
     setConfirmedOrder,
     nextStep,
   } = useCheckout();
@@ -191,27 +187,6 @@ export function Step5PaymentReview() {
     }
   }, [isLoggedIn, isLoadingAddresses, orderType, hasValidDeliveryAddress, hasValidContact]);
 
-  useEffect(() => {
-    if (
-      isLoggedIn &&
-      orderType === "delivery" &&
-      hasValidDeliveryAddress &&
-      !deliveryEstimate &&
-      !isEstimatingDelivery &&
-      !deliveryEstimateError
-    ) {
-      refreshDeliveryEstimate();
-    }
-  }, [
-    isLoggedIn,
-    orderType,
-    hasValidDeliveryAddress,
-    deliveryEstimate,
-    isEstimatingDelivery,
-    deliveryEstimateError,
-    refreshDeliveryEstimate,
-  ]);
-
   // Delivery charges are paid directly by the user upon delivery via Porter
   const totalPayable = itemsSubtotal + addonsSubtotal;
 
@@ -276,7 +251,6 @@ export function Step5PaymentReview() {
 
       setAddress(fullAddressToSave);
       setContactInfo((prev) => ({ ...prev, name: nameVal, phone: phoneVal }));
-      refreshDeliveryEstimate(fullAddressToSave);
 
       try {
         await Promise.allSettled([
@@ -492,10 +466,6 @@ export function Step5PaymentReview() {
       totalAmount: totalPayable,
       subtotal: itemsSubtotal + addonsSubtotal,
       deliveryFee: 0,
-      estimatedDeliveryFee:
-        orderType === "delivery" ? (deliveryEstimate?.cost ?? null) : 0,
-      estimatedDeliveryDistanceKm:
-        orderType === "delivery" ? (deliveryEstimate?.distanceKm ?? null) : null,
       status: "confirmed",
       paymentStatus: "paid",
       dispatchDate: dateDisplay,
@@ -871,47 +841,20 @@ export function Step5PaymentReview() {
           )}
 
           <div className="flex justify-between text-neutral-600">
-            <span>Est. Delivery Charges</span>
+            <span>Delivery Charges</span>
             <span className="font-semibold text-neutral-900">
-              {orderType !== "delivery" ? (
-                "FREE (Self-Pickup)"
-              ) : isEstimatingDelivery ? (
-                <span className="inline-flex items-center gap-1.5 text-neutral-500 font-normal">
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  Calculating...
-                </span>
-              ) : deliveryEstimate ? (
-                <span>
-                  ~₹{Math.round(deliveryEstimate.cost)}
-                  {deliveryEstimate.distanceKm && (
-                    <span className="text-neutral-500 font-normal ml-1">
-                      ({deliveryEstimate.distanceKm} km)
-                    </span>
-                  )}
-                </span>
-              ) : (
-                "Paid by user upon delivery"
-              )}
+              {orderType !== "delivery"
+                ? "FREE (Self-Pickup)"
+                : "Paid by user upon delivery"}
             </span>
           </div>
 
           <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-2.5 text-[11px] text-neutral-600 leading-relaxed flex items-center justify-between gap-2 min-h-13 transition-all duration-200">
             <span>
               {orderType === "delivery"
-                ? deliveryEstimate
-                  ? `Estimated Porter delivery cost from our Kasarvadavali kitchen to your address (~₹${Math.round(deliveryEstimate.cost)}). Paid directly upon delivery.`
-                  : "Delivery charges are paid directly by user upon delivery to courier service (Porter)."
+                ? "Delivery charges are paid directly by user upon delivery to courier service (Porter)."
                 : "Collect your order hot and fresh from our Kasarvadavali cloud kitchen during your selected pickup window."}
             </span>
-            {orderType === "delivery" && deliveryEstimateError && !isEstimatingDelivery && (
-              <button
-                type="button"
-                onClick={() => refreshDeliveryEstimate()}
-                className="shrink-0 text-[#D92121] font-semibold hover:underline cursor-pointer"
-              >
-                Retry
-              </button>
-            )}
           </div>
 
           <div className="flex justify-between pt-2.5 border-t border-neutral-200 text-sm font-bold text-neutral-950">
