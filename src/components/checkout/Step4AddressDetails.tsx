@@ -41,7 +41,6 @@ export function Step4AddressDetails() {
     setAddress,
     savedAddresses,
     saveAddressToServer,
-    refreshDeliveryEstimate,
     orderSettings,
     nextStep,
   } = useCheckout();
@@ -197,7 +196,6 @@ export function Step4AddressDetails() {
         };
 
         setAddress(fullAddressToSave);
-        refreshDeliveryEstimate(fullAddressToSave);
         await withTimeout(saveAddressToServer(fullAddressToSave), 8000);
       }
 
