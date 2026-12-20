@@ -1815,3 +1815,132 @@ export async function saveClientCart(payload: {
   }
 }
 
+// ─── PhonePe ₹1 Gateway & QR Test Helpers ────────────────────────
+
+export type PhonePeTestPaymentMode = "standard" | "upi_qr";
+
+export interface PhonePeTestWebhookLog {
+  event: string;
+  state?: string;
+  resourceId?: string;
+  receivedAt: string;
+}
+
+export interface PhonePeTestTransaction {
+  merchantOrderId: string;
+  amountInr: number;
+  amountPaise: number;
+  mode: PhonePeTestPaymentMode;
+  phonepeEnv: "sandbox" | "production";
+  phonepeOrderId?: string;
+  redirectUrl?: string;
+  expireAt?: number;
+  status: "PENDING" | "COMPLETED" | "FAILED" | "CREATION_FAILED" | "EXPIRED";
+  verified: boolean;
+  paidAmountPaise?: number;
+  phonepeTransactionId?: string;
+  paymentMode?: string;
+  utr?: string;
+  upiTransactionId?: string;
+  vpa?: string;
+  errorCode?: string;
+  detailedErrorCode?: string;
+  errorDescription?: string;
+  error?: string;
+  paidAt?: string;
+  refundStatus: "NONE" | "INITIATED" | "PENDING" | "COMPLETED" | "CONFIRMED" | "FAILED";
+  merchantRefundId?: string;
+  phonepeRefundId?: string;
+  refundAmountPaise?: number;
+  refundUtr?: string;
+  refundError?: string;
+  refundInitiatedAt?: string;
+  refundedAt?: string;
+  lastWebhookEvent?: string;
+  lastWebhookState?: string;
+  lastWebhookAt?: string;
+  webhookEvents: PhonePeTestWebhookLog[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePhonePeTestResponse {
+  success: boolean;
+  deduplicated?: boolean;
+  code?: string;
+  message: string;
+  testToken?: string;
+  checkoutScriptUrl?: string;
+  transaction?: PhonePeTestTransaction;
+}
+
+export interface StatusPhonePeTestResponse {
+  success: boolean;
+  gatewayChecked?: boolean;
+  gatewayError?: string;
+  message?: string;
+  transaction?: PhonePeTestTransaction;
+}
+
+export interface RefundPhonePeTestResponse {
+  success: boolean;
+  alreadyRefunded?: boolean;
+  inProgress?: boolean;
+  message: string;
+  transaction?: PhonePeTestTransaction;
+}
+
+export async function createPhonePeTestOrder(payload: {
+  idempotencyKey: string;
+  mode: PhonePeTestPaymentMode;
+}): Promise<CreatePhonePeTestResponse> {
+  try {
+    const res = await clientFetch("/phonepe-test/create", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return (await res.json()) as CreatePhonePeTestResponse;
+  } catch {
+    return {
+      success: false,
+      message: "Network error while creating ₹1 PhonePe payment session.",
+    };
+  }
+}
+
+export async function getPhonePeTestStatus(payload: {
+  merchantOrderId: string;
+  testToken: string;
+}): Promise<StatusPhonePeTestResponse> {
+  try {
+    const res = await clientFetch("/phonepe-test/status", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return (await res.json()) as StatusPhonePeTestResponse;
+  } catch {
+    return {
+      success: false,
+      message: "Network error while checking PhonePe status.",
+    };
+  }
+}
+
+export async function refundPhonePeTestOrder(payload: {
+  merchantOrderId: string;
+  testToken: string;
+}): Promise<RefundPhonePeTestResponse> {
+  try {
+    const res = await clientFetch("/phonepe-test/refund", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return (await res.json()) as RefundPhonePeTestResponse;
+  } catch {
+    return {
+      success: false,
+      message: "Network error while initiating ₹1 PhonePe refund.",
+    };
+  }
+}
+

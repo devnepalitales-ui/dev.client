@@ -155,6 +155,7 @@ export default function RootLayout({
           name="ICBM"
           content={`${siteConfig.location.geo.latitude}, ${siteConfig.location.geo.longitude}`}
         />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body
         suppressHydrationWarning
