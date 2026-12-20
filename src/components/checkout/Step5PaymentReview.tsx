@@ -76,7 +76,10 @@ export function Step5PaymentReview() {
     itemsSubtotal,
     addonsSubtotal,
     clearCart,
+    orderWindowStatus,
   } = useCart();
+
+  const [useOneRupeeTestOverride, setUseOneRupeeTestOverride] = useState<boolean | null>(null);
 
   const [slotsList, setSlotsList] = useState<AvailableSlotItem[]>(FALLBACK_DISPATCH_SLOTS);
   const [displayDateStr, setDisplayDateStr] = useState<string>("Tomorrow");
@@ -214,7 +217,14 @@ export function Step5PaymentReview() {
   }, [isLoggedIn, isLoadingAddresses, orderType, hasValidDeliveryAddress, hasValidContact]);
 
   // Delivery charges are paid directly by the user upon delivery via Porter
-  const totalPayable = itemsSubtotal + addonsSubtotal;
+  const grossTotal = itemsSubtotal + addonsSubtotal;
+  const isAllowlistedTester = Boolean(orderWindowStatus?.isAllowlistedTester);
+  const isOneRupeeTest = Boolean(
+    isAllowlistedTester &&
+      (useOneRupeeTestOverride ?? Boolean(orderWindowStatus?.isTestBypass))
+  );
+  const testDiscount = isOneRupeeTest ? Math.max(0, grossTotal - 1) : 0;
+  const totalPayable = isOneRupeeTest ? 1 : grossTotal;
 
   const slotDisplay = selectedSlot?.label || "12:30 PM - 02:00 PM";
   const dateDisplay = selectedDate || "Tomorrow";
@@ -345,6 +355,7 @@ export function Step5PaymentReview() {
         contactEmail: contactInfo.email || user?.email || undefined,
         notes: contactInfo.notes || undefined,
         deviceType,
+        isOneRupeeTest: isOneRupeeTest || undefined,
         idempotencyKey: idempotencyRef.current.key,
         items: items.map((i) => ({
           productId: i.product.id,
@@ -1005,6 +1016,23 @@ export function Step5PaymentReview() {
 
         {/* ─── 4. Bill Breakdown ─────────────────────────────────── */}
         <div className="bg-white rounded-xl p-4 border border-neutral-200 space-y-2.5 text-xs">
+          {isAllowlistedTester && (
+            <label className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isOneRupeeTest}
+                onChange={(e) => setUseOneRupeeTestOverride(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 accent-[#D92121] cursor-pointer"
+              />
+              <span className="flex-1 text-[11px] leading-snug text-amber-950">
+                <strong className="font-bold">Pay ₹1 Test Amount</strong>{" "}
+                <span className="text-amber-800">
+                  (Allowlisted tester only — charges ₹1 instead of ₹{grossTotal} for live gateway testing)
+                </span>
+              </span>
+            </label>
+          )}
+
           <div className="flex justify-between text-neutral-600">
             <span>Items Subtotal ({items.length})</span>
             <span className="font-semibold text-neutral-900">₹{itemsSubtotal}</span>
@@ -1014,6 +1042,13 @@ export function Step5PaymentReview() {
             <div className="flex justify-between text-neutral-600">
               <span>Add-ons ({addons.length})</span>
               <span className="font-semibold text-neutral-900">₹{addonsSubtotal}</span>
+            </div>
+          )}
+
+          {isOneRupeeTest && testDiscount > 0 && (
+            <div className="flex justify-between text-emerald-700 font-medium">
+              <span>Test Payment Override Discount</span>
+              <span>-₹{testDiscount}</span>
             </div>
           )}
 

@@ -85,6 +85,7 @@ export interface OrderWindowStatusResponse {
   success: boolean;
   isOpen: boolean;
   isTestBypass?: boolean;
+  isAllowlistedTester?: boolean;
   windowState?: "before" | "open" | "after";
   message: string;
   currentWindow?: { start: string; end: string } | null;
@@ -1415,6 +1416,7 @@ export interface CreateOrderPayload {
   contactPhone?: string;
   customerName?: string;
   deviceType?: "mobile" | "desktop";
+  isOneRupeeTest?: boolean;
   idempotencyKey?: string;
 }
 
