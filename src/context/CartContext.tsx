@@ -9,6 +9,7 @@ import React, {
   useMemo,
 } from "react";
 import {
+  CLIENT_AUTH_CHANGED_EVENT,
   getOrderWindowStatus,
   getClientAddons,
   getClientCart,
@@ -195,10 +196,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
 
     window.addEventListener("focus", handleFocus);
+    window.addEventListener(CLIENT_AUTH_CHANGED_EVENT, fetchStatus);
 
     return () => {
       unsubscribe();
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener(CLIENT_AUTH_CHANGED_EVENT, fetchStatus);
     };
   }, [fetchStatus, fetchAddons]);
 
