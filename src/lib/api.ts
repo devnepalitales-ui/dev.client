@@ -84,8 +84,6 @@ export interface CategoryWithProducts {
 export interface OrderWindowStatusResponse {
   success: boolean;
   isOpen: boolean;
-  isTestBypass?: boolean;
-  isAllowlistedTester?: boolean;
   windowState?: "before" | "open" | "after";
   message: string;
   currentWindow?: { start: string; end: string } | null;
@@ -1213,14 +1211,6 @@ export interface SendOtpResponse {
   retryAfter?: number;
 }
 
-export const CLIENT_AUTH_CHANGED_EVENT = "nt:client-auth-changed";
-
-function notifyClientAuthChanged(): void {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event(CLIENT_AUTH_CHANGED_EVENT));
-  }
-}
-
 export interface VerifyOtpResponse {
   success: boolean;
   message: string;
@@ -1269,7 +1259,6 @@ export async function verifyClientOtp(
         if (data.user) {
           localStorage.setItem("nt_client_user", JSON.stringify(data.user));
         }
-        notifyClientAuthChanged();
       } catch {
         // Ignore quota
       }
@@ -1344,7 +1333,6 @@ export async function clientSignOut(): Promise<void> {
     if (typeof window !== "undefined") {
       localStorage.removeItem("nt_client_token");
       localStorage.removeItem("nt_client_user");
-      notifyClientAuthChanged();
     }
   }
 }
@@ -1416,7 +1404,6 @@ export interface CreateOrderPayload {
   contactPhone?: string;
   customerName?: string;
   deviceType?: "mobile" | "desktop";
-  isOneRupeeTest?: boolean;
   idempotencyKey?: string;
 }
 

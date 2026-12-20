@@ -248,10 +248,7 @@ export function CartDrawer() {
             <div className="flex-1 min-w-0 text-[11px] sm:text-xs leading-snug">
               {isOpenNow ? (
                 <span>
-                  <strong className="font-bold">
-                    {orderWindowStatus?.isTestBypass ? "Test User Bypass Active" : "Ordering Open"}
-                  </strong>{" "}
-                  · Preparing for next dispatch slot
+                  <strong className="font-bold">Ordering Open</strong> · Preparing for next dispatch slot
                 </span>
               ) : (
                 <span className="truncate block">
