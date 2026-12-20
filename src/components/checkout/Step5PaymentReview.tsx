@@ -9,6 +9,8 @@ import {
   createClientOrder,
   verifyClientPayment,
   loadRazorpayScript,
+  loadPhonePeScript,
+  detectClientDeviceType,
   formatMessageTime12,
   normalizeIndianPhone,
   updateClientProfile,
@@ -30,6 +32,18 @@ import {
   Truck,
 } from "lucide-react";
 
+function generateOrderIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().replace(/-/g, "");
+  }
+  const bytes = new Uint8Array(12);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+    return `ord_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  }
+  return `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
 const compactInputClass =
   "w-full px-3 py-2 bg-white border border-neutral-200 rounded-lg text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 transition-all";
 
@@ -38,6 +52,7 @@ export function Step5PaymentReview() {
     orderType,
     setOrderType,
     orderSettings,
+    refreshOrderSettings,
     selectedDate,
     setSelectedDate,
     selectedSlot,
@@ -137,14 +152,25 @@ export function Step5PaymentReview() {
   }, [selectedSlot, setSelectedDate, setSelectedSlot]);
 
   const [isProcessing, setIsProcessing] = useState(false);
-  const [processingStatus, setProcessingStatus] = useState("Connecting to Razorpay...");
+  const [processingStatus, setProcessingStatus] = useState("Connecting to payment gateway...");
   const [paymentError, setPaymentError] = useState("");
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
 
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [addressError, setAddressError] = useState("");
   const userClickedEditRef = useRef(false);
   const checkoutHubRef = useRef<HTMLDivElement>(null);
+  const payInFlightRef = useRef(false);
+  const idempotencyRef = useRef<{ key: string; fingerprint: string } | null>(null);
+
+  useEffect(() => {
+    refreshOrderSettings().catch(() => {});
+    const timer = setTimeout(() => {
+      setIsMobileDevice(detectClientDeviceType() === "mobile");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [refreshOrderSettings]);
 
   // Smooth fade + slide transition when entering the Checkout Hub (e.g. right after OTP verification)
   useEffect(() => {
@@ -272,26 +298,44 @@ export function Step5PaymentReview() {
     }
   };
 
-  const handleRazorpayPayment = async () => {
+  const activeGateway = orderSettings.paymentGateway || "phonepe";
+
+  const handleCheckoutPayment = async () => {
     if (!isReadyToPay) {
       setPaymentError("Please complete your delivery address details above before paying.");
       return;
     }
+    if (payInFlightRef.current || isProcessing) return;
 
+    payInFlightRef.current = true;
     setIsProcessing(true);
     setPaymentError("");
-    setProcessingStatus("Initializing Razorpay Secure Checkout...");
+
+    const deviceType = detectClientDeviceType();
+    const fingerprint = JSON.stringify({
+      orderType,
+      slotId: selectedSlot?.id || "slot_default",
+      selectedDate: selectedDate || "",
+      totalPayable,
+      activeGateway,
+      items: items.map((i) => [i.product.id, i.quantity]),
+      addons: addons.map((a) => [a.addon.id, a.quantity]),
+    });
+
+    if (!idempotencyRef.current || idempotencyRef.current.fingerprint !== fingerprint) {
+      idempotencyRef.current = {
+        key: generateOrderIdempotencyKey(),
+        fingerprint,
+      };
+    }
+
+    setProcessingStatus(
+      activeGateway === "phonepe"
+        ? "Initializing PhonePe Secure Checkout..."
+        : "Initializing Razorpay Secure Checkout..."
+    );
 
     try {
-      const isScriptLoaded = await loadRazorpayScript();
-      if (!isScriptLoaded) {
-        setPaymentError(
-          "Could not load payment gateway. Please check your internet connection and try again."
-        );
-        setIsProcessing(false);
-        return;
-      }
-
       const orderPayload: CreateOrderPayload = {
         orderType,
         dispatchSlotId: selectedSlot?.id || "slot_default",
@@ -300,6 +344,8 @@ export function Step5PaymentReview() {
         contactPhone: cleanPhone || "9820098200",
         contactEmail: contactInfo.email || user?.email || undefined,
         notes: contactInfo.notes || undefined,
+        deviceType,
+        idempotencyKey: idempotencyRef.current.key,
         items: items.map((i) => ({
           productId: i.product.id,
           quantity: i.quantity,
@@ -323,6 +369,9 @@ export function Step5PaymentReview() {
       const serverResult = await createClientOrder(orderPayload);
 
       if (!serverResult.success || !serverResult.order) {
+        if (serverResult.code === "ALREADY_PAID") {
+          idempotencyRef.current = null;
+        }
         const errorDetail = serverResult.errors
           ? Object.values(serverResult.errors).filter(Boolean).join(". ")
           : "";
@@ -333,6 +382,115 @@ export function Step5PaymentReview() {
                 "Failed to create order. Please check slot availability and try again."
         );
         setIsProcessing(false);
+        payInFlightRef.current = false;
+        return;
+      }
+
+      const resolvedProvider = serverResult.payment?.provider || activeGateway;
+
+      // ─── PhonePe Flow ─────────────────────────────────────────
+      if (resolvedProvider === "phonepe") {
+        const redirectUrl = serverResult.payment?.redirectUrl;
+        const merchantOrderId =
+          serverResult.payment?.merchantOrderId || serverResult.order.id;
+        const resolvedDeviceType =
+          serverResult.payment?.deviceType || deviceType;
+
+        if (!redirectUrl) {
+          setPaymentError(
+            "PhonePe checkout URL was not returned. Please try again."
+          );
+          setIsProcessing(false);
+          payInFlightRef.current = false;
+          return;
+        }
+
+        // Mobile phones -> Same-tab Redirect for direct UPI app deep linking (PhonePe/GPay)
+        if (resolvedDeviceType === "mobile") {
+          setProcessingStatus("Opening PhonePe UPI Checkout...");
+          const loaded = await loadPhonePeScript(
+            serverResult.payment?.checkoutScriptUrl
+          );
+          const phonePeWin = window as unknown as {
+            PhonePeCheckout?: {
+              transact?: (opts: { tokenUrl: string }) => void;
+            };
+          };
+          if (loaded && phonePeWin.PhonePeCheckout?.transact) {
+            phonePeWin.PhonePeCheckout.transact({ tokenUrl: redirectUrl });
+          } else {
+            window.location.assign(redirectUrl);
+          }
+          return;
+        }
+
+        // Desktop -> PhonePe IFrame Overlay (Standard Checkout with QR, UPI, Cards, NetBanking)
+        setProcessingStatus("Opening PhonePe PayPage...");
+        const loaded = await loadPhonePeScript(
+          serverResult.payment?.checkoutScriptUrl
+        );
+        const phonePeWin = window as unknown as {
+          PhonePeCheckout?: {
+            transact?: (opts: {
+              tokenUrl: string;
+              callback?: (response: string) => void;
+              type?: "IFRAME" | "REDIRECT";
+            }) => void;
+          };
+        };
+
+        if (loaded && phonePeWin.PhonePeCheckout?.transact) {
+          const createdOrder = serverResult.order;
+          phonePeWin.PhonePeCheckout.transact({
+            tokenUrl: redirectUrl,
+            type: "IFRAME",
+            callback: async (response: string) => {
+              setProcessingStatus("Verifying payment status with PhonePe...");
+              const verifyRes = await verifyClientPayment({
+                orderId: createdOrder.id,
+                merchantOrderId,
+              });
+
+              if (verifyRes.success) {
+                idempotencyRef.current = null;
+                handlePaymentSuccess({
+                  orderId:
+                    createdOrder.orderNumber ||
+                    createdOrder.id ||
+                    merchantOrderId,
+                  serverOrder: verifyRes.order || createdOrder,
+                });
+                return;
+              }
+
+              setIsProcessing(false);
+              payInFlightRef.current = false;
+              setProcessingStatus("");
+              setPaymentError(
+                response === "USER_CANCEL"
+                  ? "Payment was cancelled before completion. Your cart is still saved."
+                  : verifyRes.message ||
+                      "Payment not completed yet. If money was debited, check My Orders shortly."
+              );
+            },
+          });
+          return;
+        }
+
+        // Fallback if IFrame script blocked by browser extension
+        setProcessingStatus("Redirecting to PhonePe Checkout...");
+        window.location.assign(redirectUrl);
+        return;
+      }
+
+      // ─── Razorpay Flow ────────────────────────────────────────
+      const isScriptLoaded = await loadRazorpayScript();
+      if (!isScriptLoaded) {
+        setPaymentError(
+          "Could not load Razorpay gateway. Please check your internet connection and try again."
+        );
+        setIsProcessing(false);
+        payInFlightRef.current = false;
         return;
       }
 
@@ -350,10 +508,17 @@ export function Step5PaymentReview() {
       if (
         razorpayOrderId &&
         razorpayKeyId &&
-        (window as unknown as { Razorpay?: any }).Razorpay
+        (window as unknown as { Razorpay?: unknown }).Razorpay
       ) {
         setProcessingStatus("Opening Razorpay Modal...");
-        const Razorpay = (window as unknown as { Razorpay: any }).Razorpay;
+        const Razorpay = (
+          window as unknown as {
+            Razorpay: new (opts: Record<string, unknown>) => {
+              on: (event: string, cb: (res: { error?: { description?: string } }) => void) => void;
+              open: () => void;
+            };
+          }
+        ).Razorpay;
 
         const options = {
           key: razorpayKeyId,
@@ -371,6 +536,7 @@ export function Step5PaymentReview() {
           modal: {
             ondismiss: function () {
               setIsProcessing(false);
+              payInFlightRef.current = false;
               setProcessingStatus("");
             },
           },
@@ -389,6 +555,7 @@ export function Step5PaymentReview() {
               });
 
               if (verifyRes.success) {
+                idempotencyRef.current = null;
                 handlePaymentSuccess({
                   orderId:
                     serverResult.order?.orderNumber ||
@@ -403,8 +570,10 @@ export function Step5PaymentReview() {
                     "Payment verification failed. Please contact support."
                 );
                 setIsProcessing(false);
+                payInFlightRef.current = false;
               }
             } catch {
+              idempotencyRef.current = null;
               handlePaymentSuccess({
                 orderId:
                   serverResult.order?.orderNumber ||
@@ -418,8 +587,9 @@ export function Step5PaymentReview() {
         };
 
         const rzp = new Razorpay(options);
-        rzp.on("payment.failed", function (response: any) {
+        rzp.on("payment.failed", function (response: { error?: { description?: string } }) {
           setIsProcessing(false);
+          payInFlightRef.current = false;
           setPaymentError(
             response.error?.description ||
               "Payment failed. Please choose another payment method or try again."
@@ -427,12 +597,14 @@ export function Step5PaymentReview() {
         });
         rzp.open();
         setIsProcessing(false);
+        payInFlightRef.current = false;
         return;
       }
 
       if (serverResult.payment?.isSimulated || serverResult.razorpay?.isSimulated) {
         setProcessingStatus("Processing test sandbox payment...");
         await new Promise((r) => setTimeout(r, 1200));
+        idempotencyRef.current = null;
         handlePaymentSuccess({
           orderId:
             serverResult.order?.orderNumber ||
@@ -445,18 +617,22 @@ export function Step5PaymentReview() {
 
       setPaymentError("Payment gateway is temporarily unavailable. Please try again shortly.");
       setIsProcessing(false);
-    } catch (err: any) {
+      payInFlightRef.current = false;
+    } catch (err: unknown) {
       console.error("[Payment] Error during checkout:", err);
-      setPaymentError(
-        err?.message || "An unexpected error occurred during checkout. Please try again."
-      );
+      const message =
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred during checkout. Please try again.";
+      setPaymentError(message);
       setIsProcessing(false);
+      payInFlightRef.current = false;
     }
   };
 
   const handlePaymentSuccess = (params: {
     orderId: string;
-    serverOrder?: any;
+    serverOrder?: unknown;
     razorpayPaymentId?: string;
   }) => {
     const confirmedData = {
@@ -492,6 +668,7 @@ export function Step5PaymentReview() {
     setConfirmedOrder(confirmedData);
     clearCart();
     setIsProcessing(false);
+    payInFlightRef.current = false;
     nextStep();
   };
 
@@ -863,19 +1040,25 @@ export function Step5PaymentReview() {
           </div>
         </div>
 
-        {/* Razorpay Trust Badge */}
+        {/* Gateway Trust Badge */}
         <div className="py-2 px-3 rounded-lg bg-neutral-100 text-center text-[11px] text-neutral-600 font-medium flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          <span>Secured with Razorpay (UPI, Google Pay, Cards, NetBanking)</span>
+          <span>
+            {activeGateway === "phonepe"
+              ? isMobileDevice
+                ? "Secured with PhonePe UPI (PhonePe, GPay, Paytm, BHIM)"
+                : "Secured with PhonePe (UPI QR, Google Pay, Cards, NetBanking)"
+              : "Secured with Razorpay (UPI, Google Pay, Cards, NetBanking)"}
+          </span>
         </div>
       </div>
 
-      {/* ─── Action Button: Pay with Razorpay & Disclaimer ──────── */}
+      {/* ─── Action Button: Pay & Disclaimer ──────── */}
       <div className="pt-4 w-full space-y-2">
         <button
           type="button"
           disabled={isProcessing || !isReadyToPay}
-          onClick={handleRazorpayPayment}
+          onClick={handleCheckoutPayment}
           className="w-full bg-[#D92121] hover:bg-[#b81b1b] disabled:opacity-50 disabled:cursor-not-allowed enabled:cursor-pointer text-white font-secondary font-bold py-3.5 px-6 rounded-full text-sm sm:text-base tracking-wide transition-all shadow-sm active:scale-[0.98] flex items-center justify-center gap-2"
         >
           {isProcessing ? (
@@ -884,7 +1067,13 @@ export function Step5PaymentReview() {
               <span>{processingStatus}</span>
             </>
           ) : (
-            <span>Pay ₹{totalPayable} via Razorpay</span>
+            <span>
+              {activeGateway === "phonepe"
+                ? isMobileDevice
+                  ? `Pay ₹${totalPayable} via UPI`
+                  : `Pay ₹${totalPayable} via PhonePe`
+                : `Pay ₹${totalPayable} via Razorpay`}
+            </span>
           )}
         </button>
         <p className="text-[10px] text-neutral-400 leading-tight text-center px-1">

@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useCheckout } from "@/context/CheckoutContext";
+import { useCart } from "@/context/CartContext";
 import {
   getClientOrders,
+  verifyClientPayment,
   cancelClientOrder,
   downloadClientOrderInvoice,
   subscribeToLiveCatalogUpdates,
@@ -113,11 +115,13 @@ function formatCancelDeadline(dateStr?: string) {
 
 export default function MyOrdersPage() {
   const { isLoggedIn, openAuthModal, user } = useCheckout();
+  const { clearCart } = useCart();
   const [orders, setOrders] = useState<ClientOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
   const isFetchingRef = useRef(false);
+  const verifiedReturnRef = useRef(false);
 
   // Filter Tabs: "all" | "active" | "delivered" | "cancelled"
   const [activeTab, setActiveTab] = useState<"all" | "active" | "delivered" | "cancelled">("all");
@@ -168,6 +172,36 @@ export default function MyOrdersPage() {
       setOrders([]);
     }
   }, [isLoggedIn, fetchOrders]);
+
+  // 1b. Auto-verify PhonePe redirect return (?orderId=...&merchantOrderId=...)
+  useEffect(() => {
+    if (!isLoggedIn || verifiedReturnRef.current || typeof window === "undefined") {
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    const returnedOrderId = params.get("orderId");
+    const merchantOrderId = params.get("merchantOrderId") || undefined;
+    if (!returnedOrderId) return;
+
+    verifiedReturnRef.current = true;
+    (async () => {
+      const res = await verifyClientPayment({
+        orderId: returnedOrderId,
+        merchantOrderId,
+      });
+      if (res.success) {
+        clearCart();
+        toast.success(res.message || "Payment verified and order confirmed!");
+      } else {
+        toast.error(
+          res.message ||
+            "Payment not completed yet. If money was debited, your order updates automatically."
+        );
+      }
+      window.history.replaceState({}, "", "/orders");
+      fetchOrders(true);
+    })();
+  }, [isLoggedIn, clearCart, fetchOrders]);
 
   // 2. Real-time Updates (SWR + Live broadcast + Adaptive Polling)
   useEffect(() => {
@@ -226,18 +260,19 @@ export default function MyOrdersPage() {
       const res = await cancelClientOrder(orderToCancel.id);
       if (res.success) {
         toast.success(res.message || "Order cancelled successfully. Full refund initiated.");
+        const nextRefund = res.order?.refund || {
+          status: "initiated" as const,
+          amount: orderToCancel.totalAmount,
+          type: "full" as const,
+          reason: "Cancelled by customer before order window closed",
+        };
         setOrders((prev) =>
           prev.map((o) =>
             o.id === orderToCancel.id
               ? {
                   ...o,
                   status: "cancelled_by_customer" as ClientOrderStatus,
-                  refund: {
-                    status: "refunded",
-                    amount: o.totalAmount,
-                    type: "full",
-                    reason: "Cancelled by customer before order window closed",
-                  },
+                  refund: nextRefund,
                 }
               : o
           )
@@ -726,11 +761,18 @@ export default function MyOrdersPage() {
                               Order Cancelled {order.status === "cancelled_by_admin" ? "by Kitchen" : "by You"}
                             </p>
                             <p className="text-neutral-700 leading-relaxed">
-                              A 100% full refund of <strong>₹{order.totalAmount}</strong> has been initiated directly to your original payment method via Razorpay. Depending on your bank or UPI app, it will be credited within 3–5 working days.
+                              A 100% full refund of <strong>₹{order.totalAmount}</strong> has been initiated directly to your original payment method via {order.payment?.provider === "phonepe" ? "PhonePe" : "Razorpay"}. Depending on your bank or UPI app, it will be credited within 3–5 working days.
                             </p>
-                            {order.refund?.razorpayRefundId && (
+                            {(order.refund?.phonepeRefundId ||
+                              order.refund?.razorpayRefundId ||
+                              order.refund?.merchantRefundId) && (
                               <p className="font-mono text-[11px] text-neutral-500 pt-1">
-                                Razorpay Refund ID: <strong className="text-neutral-800">{order.refund.razorpayRefundId}</strong>
+                                Refund ID:{" "}
+                                <strong className="text-neutral-800">
+                                  {order.refund.phonepeRefundId ||
+                                    order.refund.razorpayRefundId ||
+                                    order.refund.merchantRefundId}
+                                </strong>
                               </p>
                             )}
                           </div>
@@ -903,11 +945,24 @@ export default function MyOrdersPage() {
                             </span>
                             <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold mt-0.5">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Paid via Razorpay (Online)</span>
+                              <span>
+                                Paid via{" "}
+                                {order.payment?.provider === "phonepe"
+                                  ? "PhonePe"
+                                  : order.payment?.provider === "razorpay"
+                                    ? "Razorpay"
+                                    : order.payment?.provider || "Online"}{" "}
+                                (Online)
+                              </span>
                             </div>
-                            {order.payment?.razorpayPaymentId && (
+                            {(order.payment?.phonepeTransactionId ||
+                              order.payment?.razorpayPaymentId ||
+                              order.payment?.merchantOrderId) && (
                               <span className="text-[10px] text-neutral-400 font-mono block mt-0.5">
-                                Txn: {order.payment.razorpayPaymentId}
+                                Txn:{" "}
+                                {order.payment.phonepeTransactionId ||
+                                  order.payment.razorpayPaymentId ||
+                                  order.payment.merchantOrderId}
                               </span>
                             )}
                           </div>
@@ -1005,7 +1060,7 @@ export default function MyOrdersPage() {
                 Cancel Order #{orderToCancel.orderNumber}?
               </h3>
               <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
-                Are you sure you want to cancel this order? Since our kitchen has not yet started cooking, an instant 100% full refund of <strong className="text-neutral-900">₹{orderToCancel.totalAmount}</strong> will be initiated directly to your original payment method via Razorpay (credited within 3–5 working days).
+                Are you sure you want to cancel this order? Since our kitchen has not yet started cooking, an instant 100% full refund of <strong className="text-neutral-900">₹{orderToCancel.totalAmount}</strong> will be initiated directly to your original payment method via {orderToCancel.payment?.provider === "phonepe" ? "PhonePe" : "Razorpay"} (credited within 3–5 working days).
               </p>
             </div>
 

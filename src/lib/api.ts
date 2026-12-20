@@ -1140,13 +1140,16 @@ export async function getDispatchSlots(
   }
 }
 
-// ─── 6b. Order Settings API (Pickup vs Delivery) ──────────────────
+// ─── 6b. Order Settings API (Pickup / Delivery & Payment Gateway) ───────
+
+export type ActivePaymentGateway = "phonepe" | "razorpay";
 
 export interface ClientOrderSettings {
   pickupEnabled: boolean;
   deliveryEnabled: boolean;
   deliveryFee: number;
   pickupInstructions: string;
+  paymentGateway: ActivePaymentGateway;
 }
 
 export const DEFAULT_CLIENT_ORDER_SETTINGS: ClientOrderSettings = {
@@ -1155,18 +1158,37 @@ export const DEFAULT_CLIENT_ORDER_SETTINGS: ClientOrderSettings = {
   deliveryFee: 0,
   pickupInstructions:
     "Collect your order from the kitchen at Metropolis Rivera, Shop No 10, Kasarvadavali, Opp to Laxmi Narayan Mandir, 400615.",
+  paymentGateway: "phonepe",
 };
 
 export async function getClientOrderSettings(): Promise<ClientOrderSettings> {
   try {
-    const res = await clientFetch("/order-settings", { cache: "default" });
+    const res = await clientFetch("/order-settings", { cache: "no-store" });
     if (!res.ok) return DEFAULT_CLIENT_ORDER_SETTINGS;
     const json = await res.json();
-    return json?.settings || DEFAULT_CLIENT_ORDER_SETTINGS;
+    return {
+      ...DEFAULT_CLIENT_ORDER_SETTINGS,
+      ...(json?.settings || {}),
+    };
   } catch (err) {
     console.warn("[OrderSettings API] Error fetching settings:", err);
     return DEFAULT_CLIENT_ORDER_SETTINGS;
   }
+}
+
+/**
+ * Detects whether the current client should trigger Mobile (UPI-only redirect)
+ * or Desktop (Standard Checkout IFrame with QR).
+ */
+export function detectClientDeviceType(): "mobile" | "desktop" {
+  if (typeof window === "undefined") return "desktop";
+  const ua = navigator.userAgent || "";
+  const isMobileUa =
+    /iPhone|iPod|Android.*Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isSmallTouchViewport =
+    window.matchMedia("(max-width: 767px)").matches &&
+    window.matchMedia("(pointer: coarse)").matches;
+  return isMobileUa || isSmallTouchViewport ? "mobile" : "desktop";
 }
 
 // ─── 7. Customer Auth API ─────────────────────────────────────────
@@ -1381,10 +1403,14 @@ export interface CreateOrderPayload {
   contactEmail?: string;
   contactPhone?: string;
   customerName?: string;
+  deviceType?: "mobile" | "desktop";
+  idempotencyKey?: string;
 }
 
 export interface OrderPlacedResult {
   success: boolean;
+  deduplicated?: boolean;
+  code?: string;
   message?: string;
   errors?: Record<string, string>;
   order?: {
@@ -1412,9 +1438,16 @@ export interface OrderPlacedResult {
     createdAt?: string;
   };
   payment?: {
-    provider: string;
+    provider: ActivePaymentGateway | string;
+    // PhonePe fields
+    merchantOrderId?: string;
+    phonepeOrderId?: string;
+    redirectUrl?: string;
+    checkoutScriptUrl?: string;
+    deviceType?: "mobile" | "desktop";
+    // Razorpay fields
     razorpayOrderId?: string;
-    keyId: string;
+    keyId?: string;
     amount: number;
     currency: string;
     isSimulated?: boolean;
@@ -1440,7 +1473,7 @@ export async function createClientOrder(
     const data: OrderPlacedResult = await res.json();
 
     // Normalize Razorpay payload whether server returned data.payment or data.razorpay
-    if (data?.payment?.razorpayOrderId && !data.razorpay) {
+    if (data?.payment?.razorpayOrderId && data.payment?.keyId && !data.razorpay) {
       data.razorpay = {
         orderId: data.payment.razorpayOrderId,
         keyId: data.payment.keyId,
@@ -1459,17 +1492,23 @@ export async function createClientOrder(
   }
 }
 
-export interface VerifyPaymentPayload {
-  orderId: string;
-  razorpayOrderId: string;
-  razorpayPaymentId: string;
-  razorpaySignature: string;
-}
+export type VerifyPaymentPayload =
+  | {
+      orderId: string;
+      merchantOrderId?: string;
+    }
+  | {
+      orderId: string;
+      razorpayOrderId: string;
+      razorpayPaymentId: string;
+      razorpaySignature: string;
+    };
 
 export interface VerifyPaymentResult {
   success: boolean;
   message?: string;
-  order?: any;
+  paymentState?: string;
+  order?: ClientOrder;
 }
 
 export async function verifyClientPayment(
@@ -1488,6 +1527,50 @@ export async function verifyClientPayment(
       message: "Network error verifying payment with server",
     };
   }
+}
+
+/**
+ * Ensures PhonePe Checkout script (checkout.js) is loaded on the page.
+ */
+export function loadPhonePeScript(
+  scriptUrl = "https://mercury.phonepe.com/web/bundle/checkout.js"
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+    const w = window as unknown as {
+      PhonePeCheckout?: { transact?: unknown };
+    };
+    if (w.PhonePeCheckout?.transact) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${scriptUrl}"]`
+    );
+    if (existing) {
+      let checks = 0;
+      const timer = setInterval(() => {
+        checks += 1;
+        if (w.PhonePeCheckout?.transact) {
+          clearInterval(timer);
+          resolve(true);
+        } else if (checks >= 25) {
+          clearInterval(timer);
+          resolve(false);
+        }
+      }, 150);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = scriptUrl;
+    script.async = true;
+    script.onload = () => resolve(Boolean(w.PhonePeCheckout?.transact));
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 /**
@@ -1593,17 +1676,24 @@ export interface ClientOrder {
   };
   payment?: {
     provider: string;
+    merchantOrderId?: string;
+    phonepeOrderId?: string;
+    phonepeTransactionId?: string;
+    paymentMode?: string;
+    utr?: string;
     razorpayOrderId?: string;
     razorpayPaymentId?: string;
     status: string;
     paidAt?: string;
   };
   refund?: {
-    status: "none" | "initiated" | "refunded" | "declined";
+    status: "none" | "initiated" | "pending" | "refunded" | "failed" | "declined";
     amount?: number;
     type?: "full" | "partial" | "decline";
     reason?: string;
-    razorpayRefundId?: string;
+    merchantRefundId?: string;
+    phonepeRefundId?: string | null;
+    razorpayRefundId?: string | null;
     refundedAt?: string;
   };
   borzo?: {
@@ -1633,7 +1723,7 @@ export interface CancelOrderResult {
   success: boolean;
   message: string;
   order?: ClientOrder;
-  refund?: any;
+  refund?: Record<string, unknown>;
 }
 
 export async function getClientOrders(): Promise<GetClientOrdersResult> {
@@ -1812,135 +1902,6 @@ export async function saveClientCart(payload: {
     return res.ok;
   } catch {
     return false;
-  }
-}
-
-// ─── PhonePe ₹1 Gateway & QR Test Helpers ────────────────────────
-
-export type PhonePeTestPaymentMode = "standard" | "upi_qr";
-
-export interface PhonePeTestWebhookLog {
-  event: string;
-  state?: string;
-  resourceId?: string;
-  receivedAt: string;
-}
-
-export interface PhonePeTestTransaction {
-  merchantOrderId: string;
-  amountInr: number;
-  amountPaise: number;
-  mode: PhonePeTestPaymentMode;
-  phonepeEnv: "sandbox" | "production";
-  phonepeOrderId?: string;
-  redirectUrl?: string;
-  expireAt?: number;
-  status: "PENDING" | "COMPLETED" | "FAILED" | "CREATION_FAILED" | "EXPIRED";
-  verified: boolean;
-  paidAmountPaise?: number;
-  phonepeTransactionId?: string;
-  paymentMode?: string;
-  utr?: string;
-  upiTransactionId?: string;
-  vpa?: string;
-  errorCode?: string;
-  detailedErrorCode?: string;
-  errorDescription?: string;
-  error?: string;
-  paidAt?: string;
-  refundStatus: "NONE" | "INITIATED" | "PENDING" | "COMPLETED" | "CONFIRMED" | "FAILED";
-  merchantRefundId?: string;
-  phonepeRefundId?: string;
-  refundAmountPaise?: number;
-  refundUtr?: string;
-  refundError?: string;
-  refundInitiatedAt?: string;
-  refundedAt?: string;
-  lastWebhookEvent?: string;
-  lastWebhookState?: string;
-  lastWebhookAt?: string;
-  webhookEvents: PhonePeTestWebhookLog[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface CreatePhonePeTestResponse {
-  success: boolean;
-  deduplicated?: boolean;
-  code?: string;
-  message: string;
-  testToken?: string;
-  checkoutScriptUrl?: string;
-  transaction?: PhonePeTestTransaction;
-}
-
-export interface StatusPhonePeTestResponse {
-  success: boolean;
-  gatewayChecked?: boolean;
-  gatewayError?: string;
-  message?: string;
-  transaction?: PhonePeTestTransaction;
-}
-
-export interface RefundPhonePeTestResponse {
-  success: boolean;
-  alreadyRefunded?: boolean;
-  inProgress?: boolean;
-  message: string;
-  transaction?: PhonePeTestTransaction;
-}
-
-export async function createPhonePeTestOrder(payload: {
-  idempotencyKey: string;
-  mode: PhonePeTestPaymentMode;
-}): Promise<CreatePhonePeTestResponse> {
-  try {
-    const res = await clientFetch("/phonepe-test/create", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    return (await res.json()) as CreatePhonePeTestResponse;
-  } catch {
-    return {
-      success: false,
-      message: "Network error while creating ₹1 PhonePe payment session.",
-    };
-  }
-}
-
-export async function getPhonePeTestStatus(payload: {
-  merchantOrderId: string;
-  testToken: string;
-}): Promise<StatusPhonePeTestResponse> {
-  try {
-    const res = await clientFetch("/phonepe-test/status", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    return (await res.json()) as StatusPhonePeTestResponse;
-  } catch {
-    return {
-      success: false,
-      message: "Network error while checking PhonePe status.",
-    };
-  }
-}
-
-export async function refundPhonePeTestOrder(payload: {
-  merchantOrderId: string;
-  testToken: string;
-}): Promise<RefundPhonePeTestResponse> {
-  try {
-    const res = await clientFetch("/phonepe-test/refund", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    return (await res.json()) as RefundPhonePeTestResponse;
-  } catch {
-    return {
-      success: false,
-      message: "Network error while initiating ₹1 PhonePe refund.",
-    };
   }
 }
 
