@@ -938,6 +938,23 @@ export default function MyOrdersPage() {
                           </div>
                         )}
 
+                        {typeof order.cutleryRequired === "boolean" && (
+                          <div className="flex justify-between text-xs text-neutral-600">
+                            <span>Cutlery</span>
+                            <span
+                              className={`font-semibold ${
+                                order.cutleryRequired
+                                  ? "text-neutral-900"
+                                  : "text-emerald-700"
+                              }`}
+                            >
+                              {order.cutleryRequired
+                                ? "Yes (Required)"
+                                : "No (Not Required)"}
+                            </span>
+                          </div>
+                        )}
+
                         <div className="pt-3 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <span className="text-xs font-bold uppercase tracking-wider text-neutral-500 block">

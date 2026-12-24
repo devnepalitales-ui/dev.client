@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import gsap from "gsap";
 import { useCheckout } from "@/context/CheckoutContext";
 import { useCart } from "@/context/CartContext";
@@ -30,6 +30,7 @@ import {
   Check,
   Store,
   Truck,
+  UtensilsCrossed,
 } from "lucide-react";
 
 function generateOrderIdempotencyKey(): string {
@@ -51,6 +52,8 @@ export function Step5PaymentReview() {
   const {
     orderType,
     setOrderType,
+    cutleryRequired,
+    setCutleryRequired,
     orderSettings,
     refreshOrderSettings,
     selectedDate,
@@ -163,6 +166,7 @@ export function Step5PaymentReview() {
   const checkoutHubRef = useRef<HTMLDivElement>(null);
   const payInFlightRef = useRef(false);
   const idempotencyRef = useRef<{ key: string; fingerprint: string } | null>(null);
+  const cutleryRadioName = useId();
 
   useEffect(() => {
     refreshOrderSettings().catch(() => {});
@@ -314,6 +318,7 @@ export function Step5PaymentReview() {
     const deviceType = detectClientDeviceType();
     const fingerprint = JSON.stringify({
       orderType,
+      cutleryRequired,
       slotId: selectedSlot?.id || "slot_default",
       selectedDate: selectedDate || "",
       totalPayable,
@@ -344,6 +349,7 @@ export function Step5PaymentReview() {
         contactPhone: cleanPhone || "9820098200",
         contactEmail: contactInfo.email || user?.email || undefined,
         notes: contactInfo.notes || undefined,
+        cutleryRequired,
         deviceType,
         idempotencyKey: idempotencyRef.current.key,
         items: items.map((i) => ({
@@ -642,6 +648,7 @@ export function Step5PaymentReview() {
       totalAmount: totalPayable,
       subtotal: itemsSubtotal + addonsSubtotal,
       deliveryFee: 0,
+      cutleryRequired,
       status: "confirmed",
       paymentStatus: "paid",
       dispatchDate: dateDisplay,
@@ -1003,6 +1010,63 @@ export function Step5PaymentReview() {
           className={compactInputClass}
         />
 
+        {/* ─── 3b. Cutlery Preference (Sticky across orders, ₹0) ─── */}
+        <fieldset className="bg-neutral-50 rounded-xl p-3 border border-neutral-200/80 space-y-2 text-left">
+          <div className="flex items-center justify-between gap-2">
+            <legend className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+              <UtensilsCrossed className="w-3.5 h-3.5 text-[#D92121]" aria-hidden="true" />
+              <span>Cutlery Required?</span>
+            </legend>
+            <span className="text-[10px] font-medium text-neutral-500">
+              Free (₹0) · Saved for future orders
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label
+              className={`relative flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neutral-900 ${
+                !cutleryRequired
+                  ? "border-emerald-600 bg-emerald-50/70 text-emerald-800 shadow-2xs"
+                  : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300"
+              }`}
+            >
+              <input
+                type="radio"
+                name={cutleryRadioName}
+                value="no"
+                checked={!cutleryRequired}
+                onChange={() => setCutleryRequired(false)}
+                className="sr-only"
+              />
+              {!cutleryRequired && (
+                <Check className="w-3 h-3 text-emerald-700 shrink-0" aria-hidden="true" />
+              )}
+              <span>No Cutlery</span>
+            </label>
+
+            <label
+              className={`relative flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-neutral-900 ${
+                cutleryRequired
+                  ? "border-[#D92121] bg-red-50/70 text-[#D92121] shadow-2xs"
+                  : "border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300"
+              }`}
+            >
+              <input
+                type="radio"
+                name={cutleryRadioName}
+                value="yes"
+                checked={cutleryRequired}
+                onChange={() => setCutleryRequired(true)}
+                className="sr-only"
+              />
+              {cutleryRequired && (
+                <Check className="w-3 h-3 text-[#D92121] shrink-0" aria-hidden="true" />
+              )}
+              <span>Yes, Send Cutlery</span>
+            </label>
+          </div>
+        </fieldset>
+
         {/* ─── 4. Bill Breakdown ─────────────────────────────────── */}
         <div className="bg-white rounded-xl p-4 border border-neutral-200 space-y-2.5 text-xs">
           <div className="flex justify-between text-neutral-600">
@@ -1023,6 +1087,17 @@ export function Step5PaymentReview() {
               {orderType !== "delivery"
                 ? "FREE (Self-Pickup)"
                 : "Paid by user upon delivery"}
+            </span>
+          </div>
+
+          <div className="flex justify-between text-neutral-600">
+            <span>Cutlery</span>
+            <span
+              className={`font-semibold ${
+                cutleryRequired ? "text-neutral-900" : "text-emerald-700"
+              }`}
+            >
+              {cutleryRequired ? "Yes (Required · ₹0)" : "No (Not Required)"}
             </span>
           </div>
 

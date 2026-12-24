@@ -15,6 +15,7 @@ export function Step6OrderSuccess() {
   const dispatchDate = confirmedOrder?.dispatchDate || "Tomorrow";
   const dispatchSlot = confirmedOrder?.dispatchSlotLabel || "12:30 PM - 02:00 PM";
   const totalAmount = confirmedOrder?.totalAmount || 0;
+  const cutleryRequired = confirmedOrder?.cutleryRequired;
 
   const handleCopyOrderId = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -70,6 +71,14 @@ export function Step6OrderSuccess() {
             <span className="text-neutral-500">Time Window:</span>
             <span className="font-bold text-neutral-900">{dispatchSlot}</span>
           </div>
+          {typeof cutleryRequired === "boolean" && (
+            <div className="flex justify-between">
+              <span className="text-neutral-500">Cutlery:</span>
+              <span className="font-bold text-neutral-900">
+                {cutleryRequired ? "Yes (Required)" : "No (Not Required)"}
+              </span>
+            </div>
+          )}
           <div className="flex justify-between pt-2 border-t border-neutral-200 font-bold">
             <span className="text-neutral-900">Paid Amount:</span>
             <span className="text-[#D92121]">₹{totalAmount}</span>

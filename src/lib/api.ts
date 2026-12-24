@@ -1198,6 +1198,7 @@ export interface ClientUser {
   email?: string;
   phone?: string;
   username?: string;
+  cutleryPreference?: boolean;
   isVerified?: boolean;
 }
 
@@ -1295,6 +1296,7 @@ export async function updateClientUsername(
 export async function updateClientProfile(data: {
   username?: string;
   phone?: string;
+  cutleryPreference?: boolean;
 }): Promise<{ success: boolean; user?: ClientUser; message?: string }> {
   try {
     const res = await clientFetch("/auth/profile", {
@@ -1400,6 +1402,7 @@ export interface CreateOrderPayload {
   }>;
   addons?: Array<{ addonId: string; quantity: number }>;
   notes?: string;
+  cutleryRequired?: boolean;
   contactEmail?: string;
   contactPhone?: string;
   customerName?: string;
@@ -1420,6 +1423,7 @@ export interface OrderPlacedResult {
     totalAmount: number;
     subtotal: number;
     deliveryFee: number;
+    cutleryRequired?: boolean;
     status: string;
     paymentStatus: string;
     dispatchDate: string;
@@ -1665,6 +1669,7 @@ export interface ClientOrder {
   discount: number;
   totalAmount: number;
   notes?: string;
+  cutleryRequired?: boolean;
   status: ClientOrderStatus;
   canCustomerCancelUntil: string;
   dispatchDate?: string;

@@ -22,6 +22,7 @@ import {
   clientSignOut,
   getClientAddresses,
   saveClientAddress,
+  updateClientProfile,
   normalizeIndianPhone,
 } from "@/lib/api";
 
@@ -49,6 +50,7 @@ export interface ConfirmedOrderData {
   totalAmount: number;
   subtotal: number;
   deliveryFee: number;
+  cutleryRequired?: boolean;
   estimatedDeliveryFee?: number | null;
   estimatedDeliveryDistanceKm?: string | null;
   status: string;
@@ -84,6 +86,8 @@ interface CheckoutContextType {
 
   orderType: OrderType;
   setOrderType: (type: OrderType) => void;
+  cutleryRequired: boolean;
+  setCutleryRequired: (required: boolean) => void;
   orderSettings: ClientOrderSettings;
   refreshOrderSettings: () => Promise<void>;
 
@@ -127,6 +131,7 @@ const TOKEN_STORAGE_KEY = "nt_client_token";
 const LAST_ADDRESS_STORAGE_KEY = "nt_last_checkout_address";
 const LAST_CONTACT_STORAGE_KEY = "nt_last_contact_info_v1";
 const PREFERRED_ORDER_TYPE_KEY = "nt_preferred_order_type_v1";
+const PREFERRED_CUTLERY_KEY = "nt_preferred_cutlery_v1";
 const CHECKOUT_SESSION_STORAGE_KEY = "nt_checkout_session_v1";
 const CHECKOUT_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
@@ -135,6 +140,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
   const [isAuthStandalone, setIsAuthStandalone] = useState(false);
   const [currentStep, setCurrentStep] = useState<CheckoutStep>("PAYMENT");
   const [orderType, setOrderType] = useState<OrderType>("delivery");
+  const [cutleryRequired, setCutleryRequiredState] = useState<boolean>(false);
   const [orderSettings, setOrderSettings] =
     useState<ClientOrderSettings>(DEFAULT_CLIENT_ORDER_SETTINGS);
 
@@ -201,6 +207,19 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     refreshOrderSettings();
   }, [refreshOrderSettings]);
 
+  const setCutleryRequired = useCallback((required: boolean) => {
+    setCutleryRequiredState(required);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(PREFERRED_CUTLERY_KEY, required ? "true" : "false");
+        const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (token) {
+          updateClientProfile({ cutleryPreference: required }).catch(() => {});
+        }
+      } catch {}
+    }
+  }, []);
+
   // Fetch full user profile & all saved addresses from database
   const refreshUserAndAddresses = useCallback(async () => {
     // Skip network calls if customer is not logged in
@@ -222,6 +241,23 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         }));
         try {
           localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(liveUser));
+        } catch {}
+
+        // Hydrate or sync sticky cutlery preference across devices/sessions
+        try {
+          const localCutlery = localStorage.getItem(PREFERRED_CUTLERY_KEY);
+          if (localCutlery === null && typeof liveUser.cutleryPreference === "boolean") {
+            setCutleryRequiredState(liveUser.cutleryPreference);
+            localStorage.setItem(
+              PREFERRED_CUTLERY_KEY,
+              liveUser.cutleryPreference ? "true" : "false"
+            );
+          } else if (localCutlery === "true" || localCutlery === "false") {
+            const localBool = localCutlery === "true";
+            if (liveUser.cutleryPreference !== localBool) {
+              updateClientProfile({ cutleryPreference: localBool }).catch(() => {});
+            }
+          }
         } catch {}
 
         // Fetch addresses from server DB
@@ -313,6 +349,16 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
       const preferredMode = localStorage.getItem(PREFERRED_ORDER_TYPE_KEY);
       if (preferredMode === "delivery" || preferredMode === "pickup") {
         setOrderType(preferredMode);
+      }
+
+      const preferredCutlery = localStorage.getItem(PREFERRED_CUTLERY_KEY);
+      if (preferredCutlery === "true" || preferredCutlery === "false") {
+        setCutleryRequiredState(preferredCutlery === "true");
+      } else if (storedUser) {
+        const parsed = JSON.parse(storedUser);
+        if (parsed && typeof parsed.cutleryPreference === "boolean") {
+          setCutleryRequiredState(parsed.cutleryPreference);
+        }
       }
 
       const storedSession = localStorage.getItem(CHECKOUT_SESSION_STORAGE_KEY);
@@ -520,6 +566,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setUser(null);
       setSavedAddresses([]);
+      setCutleryRequiredState(false);
       setContactInfo({
         name: "",
         phone: "",
@@ -545,6 +592,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem(USER_STORAGE_KEY);
           localStorage.removeItem(TOKEN_STORAGE_KEY);
           localStorage.removeItem(LAST_ADDRESS_STORAGE_KEY);
+          localStorage.removeItem(PREFERRED_CUTLERY_KEY);
         } catch {}
       }
     }
@@ -665,6 +713,8 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         prevStep,
         orderType,
         setOrderType,
+        cutleryRequired,
+        setCutleryRequired,
         orderSettings,
         refreshOrderSettings,
         selectedDate,
